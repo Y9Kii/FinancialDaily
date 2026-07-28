@@ -1,9 +1,9 @@
-"""Generate daily report with real news + v6 scoring."""
+﻿"""Generate daily report with real news + v6 scoring."""
 import sys,os,time;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from backend.fetcher.multi_crypto import fetch_all_data as fc  # OHLCV: OKX priority with cache
 from backend.fetcher.multi_crypto import fetch_current_prices, get_dynamic_symbol_map
 from backend.fetcher.bybit_stocks import fetch_all_data as fs, STOCK_SWAP_MAP
-from backend.modules.news.fetcher import fetch_all_news, translate_news
+from backend.modules.news import fetch_all_news, translate_news
 from backend.modules.opportunities.scoring import run_screening, Scorecard, IndicatorDetail
 from backend.cache.store import save_report
 from backend.config import load_config
@@ -38,9 +38,8 @@ for sym, sd in stock_data.items():
     if df is not None and len(df) > 0: prices[sym] = {"price": float(df["close"].iloc[-1]), "change_24h": 0}
 
 print("Fetching news...")
-news_items = fetch_all_news()
-news_items = translate_news(news_items)[:10]
-news_data = [{"title":n.title_cn or n.title,"source":n.source,"url":n.url,"published":n.published,"summary":n.summary_cn or n.summary[:100],"category":n.category,"sentiment":n.sentiment,"credibility":n.credibility} for n in news_items]
+news_items = translate_news(fetch_all_news(10))
+news_data = [n.to_dict() for n in news_items]
 print(f"  {len(news_data)} top impact news (ZH)")
 
 print("Screening...")
@@ -73,3 +72,4 @@ for i, r in enumerate(results):
 report = {"date":today,"meta":{"generated_at":datetime.now().isoformat(),"symbols_analyzed":len(symbols)+len(stock_symbols),"picks_count":len(picks_data)},"market_snapshot":{"btc_price":btc.get("price",0),"btc_change_24h":btc.get("change_24h",0),"eth_price":eth.get("price",0),"eth_change_24h":eth.get("change_24h",0),"fear_greed_index":fg},"news":news_data,"picks":picks_data,"supplementary":[f"BTC: {btc.get('change_24h',0):+.1f}% | ${btc.get('price',0):,.0f}",f"ETH: {eth.get('change_24h',0):+.1f}% | ${eth.get('price',0):,.0f}",f"Fear/Greed: {fg}","v6 weighted scoring: 10 indicators","Max risk 2% per trade. Reference only."]}
 save_report(today, report, "./reports")
 print(f"\nReport saved: {today} | News: {len(news_data)} | Picks: {len(picks_data)}")
+
