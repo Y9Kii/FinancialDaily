@@ -1,10 +1,16 @@
-"""News aggregation: 6 sources -> top 10 impactful items, Chinese condensed."""
-import json, time, urllib.request, urllib.error, xml.etree.ElementTree as ET
+"""News fetching: RSS sources + CryptoPanic API."""
+import json
+import os
+import urllib.request
+import urllib.error
+import xml.etree.ElementTree as ET
+
 from .models import NewsItem
-from .sources import RSS_SOURCES, POS_WORDS, NEG_WORDS, CRYPTO_KW, MACRO_KW, EARNINGS_KW, REG_KW
+from .sources import RSS_SOURCES, CRYPTOPANIC_API
 
 
-def _fetch_rss(name, url, category, credibility):
+def _fetch_rss(name: str, url: str, category: str, credibility: int, max_items: int = 10) -> list[NewsItem]:
+    """Fetch and parse a single RSS feed."""
     items = []
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -15,94 +21,68 @@ def _fetch_rss(name, url, category, credibility):
             link_el = it.find("link")
             pub_el = it.find("pubDate")
             desc_el = it.find("description")
-            if title_el is None: continue
+            if title_el is None:
+                continue
             title = (title_el.text or "").strip()
-            if not title: continue
+            if not title:
+                continue
             items.append(NewsItem(
-                title=title, source=name,
+                title=title,
+                source=name,
                 url=(link_el.text or "").strip() if link_el is not None else "",
                 published=(pub_el.text or "") if pub_el is not None else "",
                 summary=((desc_el.text or "")[:400]) if desc_el is not None else "",
-                category=category, credibility=credibility,
+                category=category,
+                credibility=credibility,
             ))
-            if len(items) >= 10: break
-    except Exception as e:
-        pass
+            if len(items) >= max_items:
+                break
+    except Exception:
+        pass  # Source unavailable -- graceful degradation
     return items
 
 
-def _classify(title):
-    t = title.lower()
-    if any(k in t for k in REG_KW): return "regulation"
-    if any(k in t for k in EARNINGS_KW): return "earnings"
-    if any(k in t for k in MACRO_KW): return "macro"
-    if any(k in t for k in CRYPTO_KW): return "crypto"
-    return "general"
+def fetch_raw_news(sources: list = None) -> list[NewsItem]:
+    """Fetch raw news from all (or specified) RSS sources.
 
-
-def _sentiment(title):
-    t = title.lower()
-    p = sum(1 for w in POS_WORDS if w in t)
-    n = sum(1 for w in NEG_WORDS if w in t)
-    if p > n * 2: return "positive"
-    if n > p * 2: return "negative"
-    return "neutral"
-
-
-def _impact(item):
-    """Score news importance 0-10."""
-    s = 0
-    s += item.credibility * 1.5  # max 4.5
-    if item.sentiment != "neutral": s += 2  # max 2
-    if item.category in ("crypto", "macro"): s += 2  # max 2
-    if item.category == "regulation": s += 1
-    # Boost for major coins/exchanges mentioned
-    t = item.title.lower()
-    if "bitcoin" in t or "btc" in t: s += 1.5
-    if "ethereum" in t or "eth" in t: s += 1
-    if "fed" in t or "federal reserve" in t: s += 1.5
-    return round(s, 1)
-
-
-def fetch_all_news():
+    Returns unclassified, unsorted NewsItems. No AI, no dedup, no ranking.
+    """
+    if sources is None:
+        sources = RSS_SOURCES
     all_items = []
-    for name, url, cat, cred in RSS_SOURCES:
+    for name, url, cat, cred in sources:
         items = _fetch_rss(name, url, cat, cred)
         all_items.extend(items)
-
-    # Classify + sentiment
-    for item in all_items:
-        if item.category == "general": item.category = _classify(item.title)
-        item.sentiment = _sentiment(item.title)
-        item.impact_score = _impact(item)
-
-    # Dedup
-    seen = set(); deduped = []
-    for item in all_items:
-        key = item.title[:80].lower().strip()
-        if key and key not in seen: seen.add(key); deduped.append(item)
-
-    # Sort by impact, take top 15 (will translate and trim to 10)
-    deduped.sort(key=lambda n: n.impact_score, reverse=True)
-    top = deduped[:15]
-    print(f"  Selected top {len(top)} from {len(all_items)} (deduped from {len(deduped)})")
-    return top
+    return all_items
 
 
-def translate_news(items):
-    """Translate titles to Chinese + generate condensed summaries."""
+def fetch_cryptopanic_news(token: str = None) -> list[NewsItem]:
+    """Fetch news from CryptoPanic API (free tier).
+
+    Requires a free API token from https://cryptopanic.com/developers/
+    Set CRYPTOPANIC_TOKEN environment variable or pass directly.
+    """
+    if token is None:
+        token = os.environ.get("CRYPTOPANIC_TOKEN", "")
+    if not token:
+        return []
+
+    items = []
     try:
-        from deep_translator import GoogleTranslator
-    except ImportError:
-        return items  # no translator, return untranslated
-    t = GoogleTranslator(source='en', target='zh-CN')
-    for i, item in enumerate(items):
-        try:
-            item.title_cn = t.translate(item.title)
-            # Generate condensed summary: title translation + source
-            raw = item.summary[:300] if item.summary else item.title
-            item.summary_cn = t.translate(raw)[:120]
-        except:
-            item.title_cn = item.title
-            item.summary_cn = item.summary[:120]
+        url = CRYPTOPANIC_API.format(token=token)
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        for post in data.get("results", [])[:15]:
+            items.append(NewsItem(
+                title=post.get("title", ""),
+                source="CryptoPanic",
+                url=post.get("url", ""),
+                published=post.get("published_at", ""),
+                summary=post.get("metadata", {}).get("description", "")[:400],
+                category="crypto",
+                credibility=2,
+            ))
+    except Exception:
+        pass
     return items
