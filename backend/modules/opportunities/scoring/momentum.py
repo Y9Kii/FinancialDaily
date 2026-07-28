@@ -7,7 +7,7 @@ def _detail(name, label, category, score, max_s, rationale=""):
 
 def _score_momentum_rsi(ohlcv_data, direction):
     """B1: RSI slope MTF (0-8 base, MTF weighted)"""
-    w_map = {"1d": 3, "4h": 4, "1h": 3}
+    w_map = {"15m": 5, "1h": 3, "4h": 3, "1d": 2}
     score = 0
     parts = []
     total_w = sum(w_map.values())
@@ -61,9 +61,11 @@ def _score_momentum_extreme(ohlcv_data, direction):
 
 def _score_momentum_macd(ohlcv_data, direction):
     """B3: MACD signal (0-6 base, MTF weighted)"""
+    """B3: MACD signal with histogram momentum + divergence (0-6)."""
     total = 0
     parts = []
-    for tf, w_base in [("4h", 4), ("1h", 3)]:
+    tf_configs = [("4h", 3), ("1h", 2), ("15m", 1)]
+    for tf, w_base in tf_configs:
         df = ohlcv_data.get(tf)
         if df is None or len(df) < 40:
             continue
@@ -73,28 +75,56 @@ def _score_momentum_macd(ohlcv_data, direction):
         hist_now, hist_prev = hist.iloc[-1], hist.iloc[-2]
         crossed_up = ml_prev <= sl_prev and ml_now > sl_now
         crossed_down = ml_prev >= sl_prev and ml_now < sl_now
-        momentum_up = hist_now > hist_prev
+        # Histogram momentum: compare recent |hist| trend (last 3 bars vs prior 3)
+        hist_vals = [abs(float(hist.iloc[-i])) for i in range(7, 0, -1)]  # last 7 bars
+        hist_recent = sum(hist_vals[-3:]) / 3  # avg of last 3
+        hist_prior = sum(hist_vals[:3]) / 3 if len(hist_vals) >= 6 else hist_recent
+        hist_accelerating = hist_recent > hist_prior * 1.1  # expanding
+        hist_decelerating = hist_recent < hist_prior * 0.9  # contracting
+        # Divergence check
+        from backend.modules.opportunities.indicators import detect_divergence
+        div = detect_divergence(df)
+        div_ok = (direction == "long" and div == "bullish") or (direction == "short" and div == "bearish")
+        # Scoring: cross is primary, hist momentum and divergence are bonuses
         if direction == "long":
-            if crossed_up and momentum_up: s = w_base
-            elif crossed_up: s = w_base * 0.7
-            elif momentum_up: s = w_base * 0.4
-            else: s = 0
+            if crossed_up:
+                s = w_base * 0.55  # golden cross base
+                if hist_accelerating:
+                    s += w_base * 0.25  # accelerating bonus
+                if div_ok:
+                    s += w_base * 0.2  # divergence bonus
+            elif hist_accelerating:
+                s = w_base * 0.4  # histogram momentum without cross
+            elif div_ok:
+                s = w_base * 0.3  # divergence only
+            else:
+                s = 0
         else:
-            if crossed_down and not momentum_up: s = w_base
-            elif crossed_down: s = w_base * 0.7
-            elif not momentum_up: s = w_base * 0.4
-            else: s = 0
+            if crossed_down:
+                s = w_base * 0.55
+                if hist_accelerating:
+                    s += w_base * 0.25
+                if div_ok:
+                    s += w_base * 0.2
+            elif hist_accelerating:
+                s = w_base * 0.4
+            elif div_ok:
+                s = w_base * 0.3
+            else:
+                s = 0
         w = mtf_weight(tf)
         total += s * w
-        parts.append(f"{tf.upper()}:macd={'up' if crossed_up else 'down' if crossed_down else 'flat'}")
+        label = 'cross' if crossed_up or crossed_down else 'accel' if hist_accelerating else 'div' if div_ok else 'none'
+        extra = '+div' if div_ok and (crossed_up or crossed_down) else ''
+        parts.append(f"{tf.upper()}:{label}{extra}")
     return round(min(6, total / 7 * 6), 1), " | ".join(parts)
+    max_possible = sum(w_base * mtf_weight(tf) for tf, w_base in tf_configs)
+    scaled = total / max_possible * 6 if max_possible > 0 else 0
+    return round(min(6, scaled), 1), " | ".join(parts)
 
 
 def _score_momentum_volume(df_1d, symbol, direction):
-    """B4: Volume confirmation (0-4)"""
-    major = {"BTC": 4, "ETH": 4, "SOL": 3, "BNB": 3, "XRP": 3}
-    if symbol not in major and df_1d is not None:
-        return major.get(symbol, 2), "non-major"
+    """B4: Volume confirmation (0-4) — all coins, granular tiers."""
     if df_1d is None or "volume" not in df_1d.columns or len(df_1d) < 23:
         return 2, "no vol data"
     avg = float(df_1d["volume"].rolling(20).mean().iloc[-1])
@@ -102,9 +132,20 @@ def _score_momentum_volume(df_1d, symbol, direction):
     ratio = last / avg if avg > 0 else 1
     bullish = float(df_1d["close"].iloc[-1]) > float(df_1d["open"].iloc[-1])
     aligned = (direction == "long" and bullish) or (direction == "short" and not bullish)
-    if ratio >= 1.5 and aligned: s = 4
-    elif ratio >= 1.2 and aligned: s = 3
-    elif aligned: s = 2
-    else: s = 1
-    return s, f"vol ratio {ratio:.1f}x aligned={aligned}"
+
+    if ratio >= 2.0 and aligned:
+        s = 4
+    elif ratio >= 1.5 and aligned:
+        s = 3.5
+    elif ratio >= 1.2 and aligned:
+        s = 3
+    elif aligned:
+        s = 2.5
+    elif ratio >= 1.5 and not aligned:
+        s = 1
+    elif not aligned:
+        s = 1.5
+    else:
+        s = 2
+    return s, f"vol {ratio:.1f}x dir={'OK' if aligned else 'vs'}"
 

@@ -36,25 +36,33 @@ def _score_risk_stop(df_4h, direction, entry, stop):
 
 
 def _score_risk_volatility(atr_pct):
-    """D2: ATR volatility (0-4)"""
-    if atr_pct > 7: return 0, f"ATR {atr_pct}% extreme"
-    if 2 <= atr_pct <= 4: return 4, f"ATR {atr_pct}% optimal"
-    if atr_pct < 2: return 3, f"ATR {atr_pct}% low"
-    if 4 < atr_pct <= 5: return 3, f"ATR {atr_pct}% slightly high"
-    if 5 < atr_pct <= 7: return 1, f"ATR {atr_pct}% high"
+    """D2: ATR volatility (0-4) — widened optimal zone, smooth descent."""
+    if atr_pct > 7:
+        return 0, f"ATR {atr_pct}% extreme"
+    if 1.5 <= atr_pct <= 5:
+        return 4, f"ATR {atr_pct}% optimal"
+    if atr_pct < 1.5:
+        return 3, f"ATR {atr_pct}% low"
+    if 5 < atr_pct <= 6:
+        return 2, f"ATR {atr_pct}% elevated"
+    if 6 < atr_pct <= 7:
+        return 1, f"ATR {atr_pct}% high"
     return 2, f"ATR {atr_pct}%"
 
 
 def _score_risk_correlation(symbol, top_picks):
-    """D3: Correlation diversification (0-3)"""
-    # Simplified: check if same asset_type as top picks
+    """D3: Correlation diversification (0-3) — smarter overlap detection."""
     if not top_picks:
         return 3, "no overlap"
-    same_type = [p for p in top_picks if p["asset_type"] == symbol.get("asset_type", "")]
-    if len(same_type) >= 2:
-        return 1, f"overlap with {len(same_type)} same-type picks"
-    elif len(same_type) == 1:
-        return 2, "slight overlap"
+    # D3 is additive: penalise only when the same sector is over-represented
+    same_type = [p for p in top_picks if p.get("asset_type") == symbol.get("asset_type", "")]
+    n = len(same_type)
+    if n >= 4:
+        return 0, f"heavy overlap ({n} same-type)"
+    elif n >= 3:
+        return 1, f"moderate overlap ({n} same-type)"
+    elif n == 2:
+        return 2, f"light overlap ({n} same-type)"
+    elif n == 1:
+        return 2.5, "minimal overlap"
     return 3, "diversified"
-
-
