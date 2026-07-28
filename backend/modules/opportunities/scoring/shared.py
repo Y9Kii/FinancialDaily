@@ -103,16 +103,19 @@ def _detail(name, label, category, score, max_s, rationale=""):
 
 
 def _compute_final_grade(total_score):
-    """Map tier-weighted total to grade. Unbounded input, threshold-based output."""
-    if total_score >= 90:
+    """Map tier-weighted total to grade. Unbounded input, threshold-based output.
+    Thresholds: SSS>=118, SS>=110, S>=102, A>=90, B>=60, C<60.
+    Calibrated for budget-based scoring (S=80, A=40, B=30, C=20, total=170).
+    """
+    if total_score >= 118:
         return "SSS"
-    elif total_score >= 75:
+    elif total_score >= 110:
         return "SS"
-    elif total_score >= 40:
+    elif total_score >= 102:
         return "S"
-    elif total_score >= 40:
+    elif total_score >= 90:
         return "A"
-    elif total_score >= 20:
+    elif total_score >= 60:
         return "B"
     else:
         return "C"
