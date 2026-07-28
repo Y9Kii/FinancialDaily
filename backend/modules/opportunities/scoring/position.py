@@ -49,15 +49,17 @@ def _score_position_rr_v81(rr_tp2):
     """C3: R:R quality v8.1 - hard gate at 1.5, scaled 0-7 (0-7)"""
     if rr_tp2 <= 0:
         return 0, "无法计算R:R"
-    if rr_tp2 >= 5.0: s = 7
-    elif rr_tp2 >= 3.5: s = 7
-    elif rr_tp2 >= 3.0: s = 6
-    elif rr_tp2 >= 2.5: s = 5
-    elif rr_tp2 >= 2.0: s = 4
-    elif rr_tp2 >= 1.8: s = 3
-    elif rr_tp2 >= 1.5: s = 2
+    if rr_tp2 >= 10.0: s = 7
+    elif rr_tp2 >= 5.0: s = 7
+    elif rr_tp2 >= 3.5: s = 6
+    elif rr_tp2 >= 3.0: s = 5
+    elif rr_tp2 >= 2.5: s = 4
+    elif rr_tp2 >= 2.0: s = 3
+    elif rr_tp2 >= 1.8: s = 2
+    elif rr_tp2 >= 1.5: s = 1
     else: s = 0
-    return s, f"R:R(TP2)={rr_tp2:.1f}:1 三段TP: 25%@1R + 50%@对手区 + 25%移动"
+    extra = " [超高回报]" if rr_tp2 >= 10.0 else ""
+    return s, f"R:R(TP2)={rr_tp2:.1f}:1{extra} 三段TP: 35%@1.5R + 50%@对手区 + 15%移动"
 
 def _score_position_rr(entry, sl, tp, rr_mult=1.5, asset_type="crypto"):
     # Apply trading cost: crypto 0.1%x2, stock 0.05%, perp adds funding later
