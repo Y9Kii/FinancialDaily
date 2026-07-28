@@ -6,29 +6,74 @@ def _detail(name, label, category, score, max_s, rationale=""):
     return IndicatorDetail(name=name, label=label, category=category, score_0_100=round(score,1), max_score=int(max_s), rationale=rationale)
 
 def _score_position_sr(sr_result, price, direction):
-    """C1: S/R quality v8.0 - multi-TF zones with interaction cycles (0-8)"""
+    """C1: S/R quality v9.0 - multi-TF zones with width, alignment, strength (0-8)"""
     if sr_result is None:
         return 2, "数据不足，无法构建支阻区域"
     zone = sr_result.get("nearest_support") if direction == "long" else sr_result.get("nearest_resistance")
     if zone is None:
         return 1, "当前价格附近未形成有效支阻区域"
+
     n = zone.valid_tests
     b = zone.breaks
     tfs = ",".join(zone.aligned_tfs) if zone.aligned_tfs else zone.timeframe
-    if zone.flipped_from:
-        return 3, f"翻转自{zone.flipped_from} | 测试{n}破{b} | {tfs}"
-    if n >= 3 and b == 0:
-        s = 8
-    elif n >= 2 and b <= 1:
-        s = 6
-    elif n >= 1 and b == 0:
-        s = 4
-    elif n >= 1:
-        s = 2
-    else:
-        s = 1
-    return s, f"{zone.state} | 测试{n}破{b} | 强度{zone.strength:.0%} | {tfs}"
 
+    # Flipped zones: reduced base but can still earn bonuses
+    if zone.flipped_from:
+        base = 3.5 if n >= 3 and b == 0 else (3.0 if n >= 2 and b <= 1 else 2.5)
+    else:
+        if n >= 3 and b == 0:
+            base = 7.0
+        elif n >= 2 and b <= 1:
+            base = 5.5
+        elif n >= 1 and b == 0:
+            base = 3.5
+        elif n >= 1:
+            base = 2.0
+        else:
+            base = 1.0
+
+    bonus = 0
+    bonus_tags = []
+
+    # 1. Multi-TF alignment: zones aligned across timeframes are more reliable
+    aligned_count = len(zone.aligned_tfs) if zone.aligned_tfs else 0
+    if aligned_count >= 2:
+        if "1d" in zone.aligned_tfs and "4h" in zone.aligned_tfs:
+            bonus += 0.8
+            bonus_tags.append("1d+4h对齐")
+        else:
+            bonus += 0.4
+            bonus_tags.append(f"{aligned_count}TF对齐")
+
+    # 2. Zone width quality: narrow zones are more precise
+    if price > 0 and zone.width > 0:
+        width_pct = zone.width / price * 100
+        if width_pct < 0.5:
+            bonus += 0.5
+            bonus_tags.append("窄幅精准")
+        elif width_pct < 1.5:
+            bonus += 0.3
+            bonus_tags.append("标准幅度")
+        elif width_pct > 4.0:
+            bonus -= 0.5
+            bonus_tags.append("偏宽")
+
+    # 3. Zone strength from interaction history
+    if zone.strength >= 0.7:
+        bonus += 0.3
+        bonus_tags.append("高强度")
+
+    total = round(min(8, max(0, base + bonus)), 1)
+
+    # Build detail
+    parts = [f"{zone.state} | 测试{n}破{b} | 强度{zone.strength:.0%} | {tfs}"]
+    if bonus_tags:
+        parts.append(" ".join(bonus_tags))
+    detail = " | ".join(parts)
+    if zone.flipped_from:
+        detail = f"翻转自{zone.flipped_from} | " + detail
+
+    return total, detail
 def _score_position_distance(sr_result, price, direction):
     """C2: Distance to S/R zone v8.0 (0-5)"""
     if sr_result is None:

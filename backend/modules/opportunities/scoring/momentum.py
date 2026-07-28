@@ -33,35 +33,63 @@ def _score_momentum_rsi(ohlcv_data, direction):
 
 
 def _score_momentum_extreme(ohlcv_data, direction):
-    """B2: RSI extreme zones (0-7 base, MTF weighted)"""
+    """B2: RSI extreme zones + divergence + multi-TF resonance (0-7)"""
     w_map = {"1d": 2, "4h": 1, "1h": 2}
     score = 0
     parts = []
     total_w = sum(w_map.values())
+    extreme_count = 0
+
     for tf, w_base in w_map.items():
         df = ohlcv_data.get(tf)
         if df is None or len(df) < 20:
             continue
         rsi = round(float(calc_rsi(df).dropna().iloc[-1]), 1)
+
         if direction == "long":
-            if rsi < 25: s = w_base * 1.5
-            elif rsi < 30: s = w_base * 1.2
-            elif rsi < 35: s = w_base * 0.8
-            else: s = 0
+            if rsi < 20:      s = w_base * 1.5
+            elif rsi < 25:    s = w_base * 1.3
+            elif rsi < 30:    s = w_base * 1.0
+            elif rsi < 35:    s = w_base * 0.6
+            else:             s = 0
         else:
-            if rsi > 75: s = w_base * 1.5
-            elif rsi > 70: s = w_base * 1.2
-            elif rsi > 65: s = w_base * 0.8
-            else: s = 0
+            if rsi > 80:      s = w_base * 1.5
+            elif rsi > 75:    s = w_base * 1.3
+            elif rsi > 70:    s = w_base * 1.0
+            elif rsi > 65:    s = w_base * 0.6
+            else:             s = 0
+
+        div_tag = ""
+        if s > 0 and tf in ("1d", "4h") and len(df) >= 60:
+            div = detect_divergence(df, lookback=50)
+            target = "bullish" if direction == "long" else "bearish"
+            if div == target:
+                s += w_base * 0.7
+                div_tag = "+DIV"
+
+        if s > 0:
+            extreme_count += 1
+
         w = mtf_weight(tf)
         score += s * w
-        parts.append(f"{tf.upper()}:{rsi}")
-    return round(min(7, score / total_w * 7), 1), " | ".join(parts)
+        parts.append(f"{tf.upper()}:{rsi}{div_tag}")
+
+    # Normalize base score to 0-5.5 range, leaving room for resonance bonus
+    normalized = score / total_w * 5.5
+
+    # Multi-TF resonance: simultaneous extreme readings amplify conviction
+    if extreme_count == 3:
+        normalized += 1.5
+    elif extreme_count == 2:
+        normalized += 0.8
+    elif extreme_count == 1 and normalized > 0:
+        normalized += 0.3
+
+    return round(min(7, normalized), 1), " | ".join(parts)
 
 
 def _score_momentum_macd(ohlcv_data, direction):
     """B3: MACD signal (0-6 base, MTF weighted)"""
-    """B3: MACD signal with histogram momentum + divergence (0-6)."""
     total = 0
     parts = []
     tf_configs = [("4h", 3), ("1h", 2), ("15m", 1)]
@@ -82,7 +110,6 @@ def _score_momentum_macd(ohlcv_data, direction):
         hist_accelerating = hist_recent > hist_prior * 1.1  # expanding
         hist_decelerating = hist_recent < hist_prior * 0.9  # contracting
         # Divergence check
-        from backend.modules.opportunities.indicators import detect_divergence
         div = detect_divergence(df)
         div_ok = (direction == "long" and div == "bullish") or (direction == "short" and div == "bearish")
         # Scoring: cross is primary, hist momentum and divergence are bonuses
@@ -117,7 +144,6 @@ def _score_momentum_macd(ohlcv_data, direction):
         label = 'cross' if crossed_up or crossed_down else 'accel' if hist_accelerating else 'div' if div_ok else 'none'
         extra = '+div' if div_ok and (crossed_up or crossed_down) else ''
         parts.append(f"{tf.upper()}:{label}{extra}")
-    return round(min(6, total / 7 * 6), 1), " | ".join(parts)
     max_possible = sum(w_base * mtf_weight(tf) for tf, w_base in tf_configs)
     scaled = total / max_possible * 6 if max_possible > 0 else 0
     return round(min(6, scaled), 1), " | ".join(parts)
