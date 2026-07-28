@@ -15,10 +15,11 @@ TIER = {
 
 # EX hard-gate triggers (mark red, do not eliminate)
 EX_CONDITIONS = {
-    "RR_INSUFFICIENT": "R:R(TP2) < 1.5",
-    "EXTREME_VOLATILITY": "ATR% > 7%",
+    "RR_INSUFFICIENT": "R:R(TP2) below trade-type minimum",
+    "EXTREME_VOLATILITY": "ATR% > 10% (crypto) / > 7% (stock)",
     "EXTREME_FUNDING": "abs(funding) > 0.1%",
-    "EXTREME_ADX": "ADX < 15 or > 60",
+    "EXTREME_ADX": "ADX < 12 or > 70",
+    "EXTREME_RSI": "RSI(14d) < 15 or > 85",
 }
 
 @dataclass

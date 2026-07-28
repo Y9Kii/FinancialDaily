@@ -421,14 +421,36 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
         raw_adx = float(calc_adx(df_1d).iloc[-1])
 
     # === EX Hard Gates (deduped) ===
-    if tl.rr_tp2 < 1.5 and "RR_INSUFFICIENT" not in c.ex_tags:
+    # R:R threshold differentiated by trade-type trend alignment
+    rr_threshold = 1.5  # fallback
+    if tt and tt.trend_mode:
+        if tt.trend_mode == "shun_da_shun_xiao":
+            rr_threshold = 1.2
+        elif tt.trend_mode == "shun_da_ni_xiao":
+            rr_threshold = 1.5
+        elif tt.trend_mode == "shun_xiao_ni_da":
+            rr_threshold = 2.0
+        else:  # ni_da_ni_xiao
+            rr_threshold = 2.5
+    if tl.rr_tp2 < rr_threshold and "RR_INSUFFICIENT" not in c.ex_tags:
         c.ex_tags.append("RR_INSUFFICIENT")
-    if atr_pct > 7:
+    # Volatility threshold differentiated by asset type
+    vol_threshold = 10 if c.asset_type == "crypto" else 7
+    if atr_pct > vol_threshold:
         if "EXTREME_VOLATILITY" not in c.ex_tags: c.ex_tags.append("EXTREME_VOLATILITY")
     if funding_rate and abs(funding_rate) > 0.001:
         if "EXTREME_FUNDING" not in c.ex_tags: c.ex_tags.append("EXTREME_FUNDING")
-    if raw_adx > 0 and (raw_adx < 15 or raw_adx > 60):
+    if raw_adx > 0 and (raw_adx < 12 or raw_adx > 70):
         if "EXTREME_ADX" not in c.ex_tags: c.ex_tags.append("EXTREME_ADX")
+
+    # RSI extreme on daily TF
+    if df_1d is not None and len(df_1d) >= 14:
+        try:
+            rsi_daily = float(calc_rsi(df_1d, 14).dropna().iloc[-1])
+            if rsi_daily < 15 or rsi_daily > 85:
+                if "EXTREME_RSI" not in c.ex_tags: c.ex_tags.append("EXTREME_RSI")
+        except Exception:
+            pass
 
     c.trade_type.risk_grade = _compute_final_grade(c.total)
     c.cycle_label += f" ({c.trade_type.risk_grade})"
