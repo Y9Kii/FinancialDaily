@@ -37,3 +37,13 @@ async def api_news(date: str = Query(default=None), category: str = Query(defaul
     news = report.get("news", [])
     if category: news = [n for n in news if n.get("category") == category]
     return {"news": news, "total": len(news)}
+
+@router.get("/news/live")
+async def api_news_live(top_n: int = Query(default=10, ge=5, le=30), category: str = Query(default=None)):
+    """Live news fetch: triggers full pipeline (sources -> AI -> rank)."""
+    from ..modules.news import fetch_all_news
+    items = fetch_all_news(top_n=top_n)
+    news = [item.to_dict() for item in items]
+    if category:
+        news = [n for n in news if n.get("category") == category]
+    return {"news": news, "total": len(news)}
