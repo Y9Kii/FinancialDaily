@@ -1,24 +1,7 @@
 """News aggregation: 6 sources -> top 10 impactful items, Chinese condensed."""
 import json, time, urllib.request, urllib.error, xml.etree.ElementTree as ET
 from .models import NewsItem
-
-
-
-
-RSS_SOURCES = [
-    ("CoinDesk", "https://feeds.feedburner.com/coindesk", "crypto", 3),
-    ("CoinTelegraph", "https://cointelegraph.com/rss", "crypto", 3),
-    ("Bloomberg", "https://feeds.bloomberg.com/markets/news.rss", "macro", 3),
-    ("CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", "macro", 3),
-    ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=^GSPC&region=US&lang=en-US", "macro", 2),
-]
-
-POS_WORDS = ["surge","rally","jump","soar","rise","gain","record","break","bull","boost","beat","high","green"]
-NEG_WORDS = ["crash","plunge","drop","fall","sink","fear","bear","loss","layoff","ban","probe","investigation","warn","risk"]
-CRYPTO_KW = ["bitcoin","btc","ethereum","eth","crypto","blockchain","defi","nft","token","coin","binance","solana","xrp"]
-MACRO_KW = ["fed","gdp","inflation","rate","job","employment","cpi","ppi","treasury","yield","recession"]
-EARNINGS_KW = ["earnings","revenue","profit","quarter","q1","q2","q3","q4","fiscal","report","guidance"]
-REG_KW = ["sec","cfc","regulation","ban","lawsuit","court","legal","regulator","compliance","enforcement"]
+from .sources import RSS_SOURCES, POS_WORDS, NEG_WORDS, CRYPTO_KW, MACRO_KW, EARNINGS_KW, REG_KW
 
 
 def _fetch_rss(name, url, category, credibility):
