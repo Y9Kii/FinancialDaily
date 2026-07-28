@@ -1,22 +1,8 @@
 """News aggregation: 6 sources -> top 10 impactful items, Chinese condensed."""
 import json, time, urllib.request, urllib.error, xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
-from datetime import datetime
+from .models import NewsItem
 
 
-@dataclass
-class NewsItem:
-    title: str
-    source: str
-    url: str = ""
-    published: str = ""
-    summary: str = ""
-    category: str = "general"
-    sentiment: str = "neutral"
-    credibility: int = 2
-    impact_score: float = 0
-    title_cn: str = ""
-    summary_cn: str = ""
 
 
 RSS_SOURCES = [
