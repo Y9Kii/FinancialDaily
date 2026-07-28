@@ -5,9 +5,21 @@ import pandas as pd
 import numpy as np
 from backend.modules.opportunities.indicators import check_market_structure, check_ema_alignment, detect_swing_points, calc_atr, calc_rsi, calc_ema, calc_adx, detect_regime, check_mtf_consistency
 
-# Category weights (0-100 scale)
-CAT = {"trend": 35, "momentum": 25, "position": 20, "risk": 15, "context": 5}
-TOTAL = sum(CAT.values())
+# Tier weight multipliers (S/A/B/C)
+TIER = {
+    "S": 2.0,
+    "A": 1.5,
+    "B": 1.0,
+    "C": 0.5,
+}
+
+# EX hard-gate triggers (mark red, do not eliminate)
+EX_CONDITIONS = {
+    "RR_INSUFFICIENT": "R:R(TP2) < 1.5",
+    "EXTREME_VOLATILITY": "ATR% > 7%",
+    "EXTREME_FUNDING": "abs(funding) > 0.1%",
+    "EXTREME_ADX": "ADX < 15 or > 60",
+}
 
 @dataclass
 class IndicatorDetail:
@@ -39,6 +51,7 @@ class Scorecard:
     signals: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     risk_tags: list[str] = field(default_factory=list)
+    ex_tags: list[str] = field(default_factory=list)
     regime_1d: str = ""
     regime_4h: str = ""
     regime_1h: str = ""
@@ -52,30 +65,21 @@ def _detail(name, label, category, score, max_s, rationale=""):
                            score_0_100=round(score, 1), max_score=int(max_s), rationale=rationale)
 
 
-
-def _compute_final_grade(score, base_grade):
-    """Grade = score-driven, with base_grade capable of +1 bump.
-    
-    Score bands: SSS>=75, SS>=65, S>=55, A>=40, B>=0
-    Base grade can bump score up by 1 level if base > score AND score >= 30.
-    Score below 30 never gets bumped (indicators are just too bad).
-    """
-    grade_order = ["B", "A", "S", "SS", "SSS"]
-    
-    if score >= 75:    score_idx = 4
-    elif score >= 65:  score_idx = 3
-    elif score >= 55:  score_idx = 2
-    elif score >= 40:  score_idx = 1
-    else:              score_idx = 0
-    
-    base_idx = grade_order.index(base_grade) if base_grade in grade_order else 2
-    
-    # Base can bump score up by 1, but only if score is minimally viable (>=30)
-    if base_idx > score_idx and score >= 30:
-        final_idx = min(score_idx + 1, 4)
+def _compute_final_grade(total_score):
+    """Map tier-weighted total to grade. Unbounded input, threshold-based output."""
+    if total_score >= 90:
+        return "SSS"
+    elif total_score >= 75:
+        return "SS"
+    elif total_score >= 40:
+        return "S"
+    elif total_score >= 40:
+        return "A"
+    elif total_score >= 20:
+        return "B"
     else:
-        final_idx = score_idx
-    
+        return "C"
+
 
 def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h):
     """Classify into one of 16 trade types."""
@@ -156,19 +160,11 @@ def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h):
             tt.position_pct = round(tt.position_pct * 0.4, 1)
         elif ranging_count == 1:
             tt.position_pct = round(tt.position_pct * 0.7, 1)
-        # F6: Volatility-targeted sizing cap
-        # position_pct from table is ceiling; actual size capped by vol target
-        # We'll apply the vol cap later in score_symbol with atr_pct
     else:
         tt.risk_grade = "EXCLUDED"
         tt.position_pct = 0
 
     return tt
-
-
-# ============================================================
-# SCORING FUNCTIONS (0-100 base, MTF weighted)
-# ============================================================
 
 
 def _clean_rationale(text):
