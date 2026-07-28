@@ -1,6 +1,6 @@
 # Financial Daily -- Project Progress
 
-> v9.0 | 2026-07-28 | S/R interaction cycles + 3-segment structural TP/SL + Multi-source data
+> v10.0 | 2026-07-28 | Tier-weighted scoring (S/A/B/C/EX) + full indicator optimization
 
 ---
 
@@ -87,6 +87,25 @@ Open:     http://localhost:5173
 - [x] **OKX exclusive**: removed Binance + CoinGecko from multi-source chain
 - [x] **ThreadPoolExecutor**: 5-worker parallel fetching for both crypto and stocks
 - [x] **Scheduled task**: Windows daily task at 08:00 for auto report generation
+
+### v10.0: Tier-Weighted Scoring (completed)
+
+---
+
+## v10.0: Tier-Weighted Scoring System (S/A/B/C/EX)
+
+- [x] **Architecture restructure**: A-E category weights ¡ú S/A/B/C priority tiers (Ã—2.0/1.5/1.0/0.5)
+- [x] **EX hard gates**: 5 red-flag conditions (RR/Vol/ADX/Funding/RSI), mark but don't eliminate
+- [x] **Unbounded scoring**: removed 100-point cap, tier-weighted accumulation
+- [x] **New indicators**: B5 Wick Quality (Pin Bar detection), B6 EMA Bounce (multi-EMA touch)
+- [x] **Merged D1**: stop validity merged into R:R (S-tier)
+- [x] **ADR-0006 override**: RR<1.5 no longer skips symbol, marks EX instead
+- [x] **S-tier optimized**: A1(recency+ratio), A2(5-level+bonuses), A3(DI directional), C3(fixed gradient bug)
+- [x] **A-tier optimized**: A4(TF-level weighted+ADX check), B2(divergence+resonance+4-tier), C1(width+alignment+strength)
+- [x] **B-tier optimized**: B1(15m priority), B3(3-signal source), C2(side check), B5(full rewrite), B6(tolerance+EMA55)
+- [x] **C-tier optimized**: B4(all symbols), D2(wider optimal zone), E1(4-tier), E2(BTC magnitude), E3(5-tier)
+- [x] **EX optimized**: RR differentiated by trend mode, Vol by asset type, ADX tightened to <12/>70, new EXTREME_RSI
+- [x] **46-symbol backtest**: score range 0-102.8, SSS=4, EX=15/46(33%)
 
 ### Pending: Architecture Split
 - [ ] Split screener.py into scoring/ module (trend, momentum, position, sl_tp, rr_gate, orchestrator)
