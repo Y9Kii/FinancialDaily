@@ -138,7 +138,7 @@ def _score_trend_ema(df_1d, df_4h):
 def _score_trend_adx(df_1d):
     """A3: ADX trend strength (0-8)"""
     if df_1d is None or len(df_1d) < 30:
-        return 0, "insufficient data"
+        return 0, "数据不足"
     adx = float(calc_adx(df_1d).iloc[-1])
     # Compute +DI/-DI for directional clarity
     h, l = df_1d["high"], df_1d["low"]
@@ -169,8 +169,8 @@ def _score_trend_adx(df_1d):
         bonus = 0
 
     s = max(0, min(8, base + bonus))
-    di_dir = "bull" if p_di > m_di else "bear"
-    return s, f"ADX={adx:.0f} +DI={p_di:.0f}/-DI={m_di:.0f}({di_dir} Δ{di_spread:.0f})"
+    di_dir = "多头" if p_di > m_di else "空头"
+    return s, f"ADX={adx:.0f} +DI={p_di:.0f}/-DI={m_di:.0f}({di_dir} 差值{di_spread:.0f})"
 
 
 def _score_trend_mtf_consistency(ohlcv_data, direction):

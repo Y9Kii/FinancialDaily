@@ -152,7 +152,7 @@ def _score_momentum_macd(ohlcv_data, direction):
 def _score_momentum_volume(df_1d, symbol, direction):
     """B4: Volume confirmation (0-4) — all coins, granular tiers."""
     if df_1d is None or "volume" not in df_1d.columns or len(df_1d) < 23:
-        return 2, "no vol data"
+        return 2, "无成交量数据"
     avg = float(df_1d["volume"].rolling(20).mean().iloc[-1])
     last = float(df_1d["volume"].iloc[-1])
     ratio = last / avg if avg > 0 else 1
@@ -173,5 +173,5 @@ def _score_momentum_volume(df_1d, symbol, direction):
         s = 1.5
     else:
         s = 2
-    return s, f"vol {ratio:.1f}x dir={'OK' if aligned else 'vs'}"
+    return s, f"量比{ratio:.1f}x 方向{'一致' if aligned else '背离'}"
 

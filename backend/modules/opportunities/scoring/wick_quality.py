@@ -98,7 +98,7 @@ def score_wick_quality(ohlcv_data, direction, sr_result=None):
         base = 2
         desc = "1H single long wick"
     else:
-        return 1, "no significant wick signal"
+        return 1, "无明显影线信号"
     
     # Bonus: wick at S/R zone
     zone_bonus = 0
@@ -122,6 +122,6 @@ def score_wick_quality(ohlcv_data, direction, sr_result=None):
     
     total = min(8, base + zone_bonus)
     if zone_bonus > 0:
-        desc += ", at S/R zone"
+        desc += ", 在S/R区域"
     
     return total, desc

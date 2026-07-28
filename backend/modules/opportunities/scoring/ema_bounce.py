@@ -15,7 +15,7 @@ def score_ema_bounce(ohlcv_data, direction, entry_price):
     df_15m = ohlcv_data.get("15m")
     
     if df_1h is None or len(df_1h) < 55:
-        return 0, "insufficient 1H data for EMA calculation"
+        return 0, "1H数据不足, 无法计算EMA"
     
     score = 0
     reasons = []
@@ -48,10 +48,10 @@ def score_ema_bounce(ohlcv_data, direction, entry_price):
         
         if touches >= 2:
             score += max_bonus
-            reasons.append(f"1H {label} touched {touches}x then bounced")
+            reasons.append(f"1H {label}触碰{touches}次后反弹")
         elif touches == 1:
             score += max_bonus // 2
-            reasons.append(f"1H {label} touched 1x")
+            reasons.append(f"1H {label}触碰1次")
     
     # Check 15m EMA bounces for micro-timing bonus (EMA21 + EMA55)
     if df_15m is not None and len(df_15m) >= 55:
@@ -91,6 +91,6 @@ def score_ema_bounce(ohlcv_data, direction, entry_price):
     
     score = min(8, score)
     if score == 0:
-        return 1, "no recent EMA bounce signal"
+        return 1, "近期无明显EMA回踩信号"
     
     return score, " | ".join(reasons)

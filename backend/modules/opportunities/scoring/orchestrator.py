@@ -148,7 +148,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
                     dist = (tl.entry_price - v) / max(tf_atr, 0.0001)
                     if 0.5 <= dist <= atr_cap:
                         sl_price = round(v * (1 - buffer), 4)
-                        sl_candidates.append((sl_price, dist, f"P1 nearest structure ({tf_label})"))
+                        sl_candidates.append((sl_price, dist, f"P1最近结构({tf_label})"))
                         break
         else:
             high_vals = sw[sw["swing_high"]]["high"].values[recent_slice]
@@ -165,7 +165,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
                     dist = (v - tl.entry_price) / max(tf_atr, 0.0001)
                     if 0.5 <= dist <= atr_cap:
                         sl_price = round(v * (1 + buffer), 4)
-                        sl_candidates.append((sl_price, dist, f"P1 nearest structure ({tf_label})"))
+                        sl_candidates.append((sl_price, dist, f"P1最近结构({tf_label})"))
                         break
 
     for df_tf, tf_label, lookback in [(df_1h, "1H", 5), (df_4h, "4H", 5)]:
@@ -179,17 +179,17 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
                 sl_price = round(v * (1 - buffer), 4)
                 dist = (tl.entry_price - sl_price) / atr_val if atr_val > 0 else 0
                 if 0.5 <= dist <= 2.0 and sl_price < tl.entry_price:
-                    sl_candidates.append((sl_price, dist, f"{tf_label} swing ${v:,.4f}"))
+                    sl_candidates.append((sl_price, dist, f"{tf_label}摆动点${v:,.4f}"))
         else:
             vals = sw[sw["swing_high"]]["high"].values[-15:]
             for v in vals:
                 sl_price = round(v * (1 + buffer), 4)
                 dist = (sl_price - tl.entry_price) / atr_val if atr_val > 0 else 0
                 if 0.5 <= dist <= 2.0 and sl_price > tl.entry_price:
-                    sl_candidates.append((sl_price, dist, f"{tf_label} swing ${v:,.4f}"))
+                    sl_candidates.append((sl_price, dist, f"{tf_label}摆动点${v:,.4f}"))
 
     atr_sl = round(tl.entry_price - atr_val * 1.2, 4) if direction == "long" else round(tl.entry_price + atr_val * 1.2, 4)
-    sl_candidates.append((atr_sl, 1.2, "1.2x ATR fallback"))
+    sl_candidates.append((atr_sl, 1.2, "1.2倍ATR回退"))
 
     bar_limits = {"1H": 120, "4H": 80, "1D": 40}
     tp2_candidates = []
@@ -209,9 +209,9 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
                     continue
                 dist_atr = (vf - tl.entry_price) / max(atr_val, 0.0001)
                 if 1.5 <= dist_atr <= 5.0:
-                    tp2_candidates.append((round(vf, 4), f"{tf_label} prev high ${vf:,.4f}"))
+                    tp2_candidates.append((round(vf, 4), f"{tf_label}前高${vf:,.4f}"))
                 elif 5.0 < dist_atr <= 8.0:
-                    tp3_candidates.append((round(vf, 4), f"{tf_label} far high ${vf:,.4f}"))
+                    tp3_candidates.append((round(vf, 4), f"{tf_label}远前高${vf:,.4f}"))
         else:
             vals = sw[sw["swing_low"]]["low"].values[recent_slice]
             for v in vals:
@@ -220,9 +220,9 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
                     continue
                 dist_atr = (tl.entry_price - vf) / max(atr_val, 0.0001)
                 if 1.5 <= dist_atr <= 5.0:
-                    tp2_candidates.append((round(vf, 4), f"{tf_label} prev low ${vf:,.4f}"))
+                    tp2_candidates.append((round(vf, 4), f"{tf_label}前低${vf:,.4f}"))
                 elif 5.0 < dist_atr <= 8.0:
-                    tp3_candidates.append((round(vf, 4), f"{tf_label} far low ${vf:,.4f}"))
+                    tp3_candidates.append((round(vf, 4), f"{tf_label}远前低${vf:,.4f}"))
 
     if sr_result:
         target_zone = sr_result.get("target_resistance") if direction == "long" else sr_result.get("target_support")
@@ -233,7 +233,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
                 dist_atr = abs(zone_tp - tl.entry_price) / max(atr_val, 0.0001)
                 if 1.5 <= dist_atr <= 5.0:
                     tfs = ','.join(target_zone.aligned_tfs[:2]) if target_zone.aligned_tfs else target_zone.timeframe
-                    tp2_candidates.append((round(zone_tp, 4), f"S/R zone ${zone_tp:,.4f} [{tfs}]"))
+                    tp2_candidates.append((round(zone_tp, 4), f"S/R区域${zone_tp:,.4f}[{tfs}]"))
 
     seen2, seen3 = {}, {}
     for p, l in tp2_candidates:
@@ -308,10 +308,17 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     tl.partial_tp1_ratio = 0.35
     tp1_price = round(tl.entry_price + risk * 1.5, 4) if direction == "long" else round(tl.entry_price - risk * 1.5, 4)
     tl.partial_tp1 = tp1_price
-    tl.partial_tp1_rationale = f"Fixed 1.5R 35% @ ${tp1_price:,.4f}"
+    tl.partial_tp1_rationale = f"固定1.5R止盈35%@${tp1_price:,.4f}"
 
     tl.partial_tp2_ratio = 0.50
     tl.partial_tp2 = best_tp2 if best_tp2 else (round(tl.entry_price + atr_val * 3, 4) if direction == "long" else round(tl.entry_price - atr_val * 3, 4))
+
+    # Recalculate RR from actual stop + TP2 if fallback set rr_tp2=0
+    if tl.rr_tp2 == 0 and tl.partial_tp2 is not None and tl.partial_tp2 > 0:
+        risk = abs(tl.entry_price - tl.stop_loss)
+        reward = abs(tl.partial_tp2 - tl.entry_price)
+        if risk > 0:
+            tl.rr_tp2 = round(reward / risk, 2)
 
     # Recalculate RR from actual stop + TP2 if fallback set rr_tp2=0
     if tl.rr_tp2 == 0 and tl.partial_tp2 is not None and tl.partial_tp2 > 0:
@@ -336,7 +343,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     # === SCORE ALL INDICATORS (tier-weighted) ===
     c.total = 0.0
 
-    # S-tier (x2.0)
+    # S-tier (80 pts budget)
     s_a1, r_a1 = _score_trend_structure(df_1d, df_4h)
     c.details.append(_detail("A1_structure", "struct+EMA", "S", s_a1, 12, r_a1))
     c.total += (s_a1 / 12) * INDICATOR_BUDGET["A1_structure"]
@@ -396,7 +403,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     c.details.append(_detail("D2_vol", "Volatility", "C", s_d2, 4, r_d2))
     c.total += (s_d2 / 4) * INDICATOR_BUDGET["D2_vol"]
 
-    c.details.append(_detail("D3_corr", "Correlation", "C", 3, 3, "OK (simplified)"))
+    c.details.append(_detail("D3_corr", "Correlation", "C", 3, 3, "正常(简化评估)"))
     c.total += (3 / 3) * INDICATOR_BUDGET["D3_corr"]
 
     funding_rate = None
@@ -421,6 +428,8 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     c.details.append(_detail("E3_fg", "Fear & Greed", "C", s_e3, 1, r_e3))
     c.total += (s_e3 / 1) * INDICATOR_BUDGET["E3_fg"]
 
+
+    c.total = round(c.total, 1)
 
     c.total = round(c.total, 1)
 

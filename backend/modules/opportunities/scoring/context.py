@@ -7,19 +7,19 @@ def _detail(name, label, category, score, max_s, rationale=""):
 def _score_context_funding(rate):
     """E1: Funding rate (0-2) — refined thresholds, negative-rate aware."""
     if rate is None:
-        return 1, "no funding data"
+        return 1, "无资金费率数据"
     r = rate * 100
     abs_r = abs(r)
     tag = "neg" if r < 0 else "pos"
     # Negative funding = shorts pay longs (favourable for long bias)
     if abs_r <= 0.01:
-        return 2, f"rate {r:.3f}% neutral ({tag})"
+        return 2, f"费率{r:.3f}% 中性({tag})"
     elif abs_r <= 0.05:
-        return 1.5, f"rate {r:.3f}% low ({tag})"
+        return 1.5, f"费率{r:.3f}% 低({tag})"
     elif abs_r <= 0.1:
-        return 1, f"rate {r:.3f}% moderate ({tag})"
+        return 1, f"费率{r:.3f}% 中等({tag})"
     else:
-        return 0, f"rate {r:.3f}% extreme ({tag})"
+        return 0, f"费率{r:.3f}% 极端({tag})"
 
 
 def _score_context_btc(btc_change, direction):
@@ -28,33 +28,33 @@ def _score_context_btc(btc_change, direction):
     aligned = (direction == "long" and btc_change > 0) or (direction == "short" and btc_change < 0)
     if aligned:
         if abs_chg >= 3:
-            return 2, f"BTC {btc_change:+.1f}% strong tailwind"
+            return 2, f"BTC{btc_change:+.1f}% 强顺风"
         elif abs_chg >= 1:
-            return 2, f"BTC {btc_change:+.1f}% aligned"
+            return 2, f"BTC{btc_change:+.1f}% 顺风"
         else:
-            return 1.5, f"BTC {btc_change:+.1f}% mild aligned"
+            return 1.5, f"BTC{btc_change:+.1f}% 弱顺风"
     else:
         if abs_chg >= 3:
-            return 0, f"BTC {btc_change:+.1f}% strong headwind"
+            return 0, f"BTC{btc_change:+.1f}% 强逆风"
         elif abs_chg >= 1:
-            return 0.5, f"BTC {btc_change:+.1f}% headwind"
+            return 0.5, f"BTC{btc_change:+.1f}% 逆风"
         else:
-            return 1, f"BTC {btc_change:+.1f}% mild vs"
+            return 1, f"BTC{btc_change:+.1f}% 弱逆风"
 
 
 def _score_context_fear_greed(fg):
     """E3: Fear & Greed (0-1) — nuanced extreme detection."""
     if fg <= 15:
-        return 1, f"FG={fg} extreme fear"
+        return 1, f"FG={fg} 极度恐惧"
     elif fg <= 25:
-        return 1, f"FG={fg} deep fear"
+        return 1, f"FG={fg} 深度恐惧"
     elif fg >= 85:
-        return 1, f"FG={fg} extreme greed"
+        return 1, f"FG={fg} 极度贪婪"
     elif fg >= 75:
-        return 0.5, f"FG={fg} elevated greed"
+        return 0.5, f"FG={fg} 偏高贪婪"
     elif fg <= 35:
-        return 0.5, f"FG={fg} mild fear"
-    return 0, f"FG={fg} neutral"
+        return 0.5, f"FG={fg} 轻度恐惧"
+    return 0, f"FG={fg} 中性"
 
 
 # ============================================================
