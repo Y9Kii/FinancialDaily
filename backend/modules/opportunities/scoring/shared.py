@@ -13,6 +13,42 @@ TIER = {
     "C": 0.5,
 }
 
+# Tier budget allocation (total = 170)
+# Each tier has a fixed point budget; indicators within each tier split by priority
+TIER_BUDGET = {
+    "S": 80,
+    "A": 40,
+    "B": 30,
+    "C": 20,
+}
+
+# Per-indicator budget = tier_budget * priority_pct, rounded to int
+# Based on 7-trader analysis (docs/superpowers/specs/scoring-budget-analysis.md)
+INDICATOR_BUDGET = {
+    # S-tier (80 pts): structure=35%, ema=28%, adx=20%, rr=17%
+    "A1_structure": 28,
+    "A2_ema": 22,
+    "A3_adx": 16,
+    "C3_rr": 14,
+    # A-tier (40 pts): sr=40%, mtf=33%, rsi_extreme=27%
+    "C1_sr": 16,
+    "A4_mtf": 13,
+    "B2_extreme": 11,
+    # B-tier (30 pts): sr_dist=25%, rsi_slope=22%, ema_bounce=20%, wick=18%, macd=15%
+    "C2_distance": 8,
+    "B1_rsi_slope": 7,
+    "B6_ema": 6,
+    "B5_wick": 5,
+    "B3_macd": 4,
+    # C-tier (20 pts): vol=24%, volume=20%, funding=16%, btc_corr=14%, fg=14%, corr=12%
+    "D2_vol": 5,
+    "B4_volume": 4,
+    "E1_funding": 3,
+    "E2_btc": 3,
+    "E3_fg": 3,
+    "D3_corr": 2,
+}
+
 # EX hard-gate triggers (mark red, do not eliminate)
 EX_CONDITIONS = {
     "RR_INSUFFICIENT": "R:R(TP2) below trade-type minimum",
