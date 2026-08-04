@@ -12,7 +12,7 @@ from backend.modules.opportunities.scoring.sl_tp import _detect_effective_ema, _
 from backend.modules.opportunities.scoring.wick_quality import score_wick_quality
 from backend.modules.opportunities.scoring.ema_bounce import score_ema_bounce
 from backend.modules.opportunities.indicators import (
-    detect_direction, detect_swing_points, calc_atr, calc_adx, calc_ema, calc_rsi,
+    detect_market_state, detect_swing_points, calc_atr, calc_adx, calc_ema, calc_rsi,
     check_market_structure, check_ema_alignment,
     detect_wicks, check_volume_confirmation, check_mtf_consistency,
     mtf_weight, detect_regime, detect_patterns
@@ -37,17 +37,19 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     if df_1d is None or len(df_1d) < 20:
         return None
 
-    # Direction: multi-signal voting (breakout + trend + structure)
-    direction, conf, source, dir_details = detect_direction(df_1d)
+    # Unified market state detection (direction + trend strength + volatility + quadrant)
+    state = detect_market_state(df_1d)
+    direction = state["direction"]
 
     # Fallback: if 1d is wait, try 4h
     if direction == "wait" and df_4h is not None and len(df_4h) >= 25:
-        dir_4h, conf_4h, src_4h, det_4h = detect_direction(df_4h)
-        if dir_4h != "wait":
-            direction = dir_4h
-            conf = max(0, conf_4h - 1)
-            source = src_4h + "(4h)"
-            dir_details = det_4h + " [4h回退]"
+        state_4h = detect_market_state(df_4h)
+        if state_4h["direction"] != "wait":
+            state = state_4h
+            direction = state["direction"]
+            state["confidence"] = max(0, state["confidence"] - 1)
+            state["source"] = state["source"] + "(4h)"
+            state["details"] = state["details"] + " [4h回退]"
             c.risk_tags.append("SHORT_TERM")
 
     if direction == "wait":
@@ -57,14 +59,11 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
         return c
 
     c.direction = direction
-    c.cycle_label = f"dir: {direction}(c{conf}) [{source}] {dir_details}"
-    regime_1d = detect_regime(df_1d) if df_1d is not None else {"regime": "unknown"}
-    regime_4h = detect_regime(df_4h) if df_4h is not None else {"regime": "unknown"}
-    regime_1h = detect_regime(df_1h) if df_1h is not None else {"regime": "unknown"}
-    c.cycle_label += f" [{regime_1d.get('regime','?')}/{regime_4h.get('regime','?')}/{regime_1h.get('regime','?')}]"
-    c.regime_1d = regime_1d.get("regime", "?")
-    c.regime_4h = regime_4h.get("regime", "?")
-    c.regime_1h = regime_1h.get("regime", "?")
+    c.cycle_label = f"{state['quadrant']} | dir:{direction} c{state['confidence']} [{state['source']}] {state['details']}"
+    # Regime info from unified market state
+    c.regime_1d = state["quadrant"]
+    c.regime_4h = "-"
+    c.regime_1h = "-"
 
     c.trade_type = _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h)
     tt = c.trade_type
@@ -81,6 +80,10 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
         instrument_daily_vol = atr_pct / 100
         vol_capped_pct = min(tt.position_pct, target_daily_vol / max(instrument_daily_vol, 0.005) * 100)
         tt.position_pct = round(max(0.1, vol_capped_pct), 1)
+
+    # Apply market state position multiplier
+    tt.position_pct = round(tt.position_pct * state.get("position_mult", 1.0), 1)
+    tt.position_pct = max(0.1, tt.position_pct)
 
     tl = TradeLevels()
     if df_1h is not None and len(df_1h) >= 20:
@@ -477,13 +480,17 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     if atr_pct > 7:
         if "EXTREME_VOL" not in c.risk_tags:
             c.risk_tags.append("EXTREME_VOL")
-    if regime_1h.get("regime") == "ranging":
+    # Market state based risk tags
+    quad = state.get("quadrant", "")
+    if "range" in quad:
         if "RANGING" not in c.risk_tags:
             c.risk_tags.append("RANGING")
-    if regime_4h.get("regime") == "ranging":
-        if "RANGING" not in c.risk_tags:
-            c.risk_tags.append("RANGING")
-            c.risk_tags.append("RANGE_4H")
+    if "high_vol" in quad:
+        if "HIGH_VOL" not in c.risk_tags:
+            c.risk_tags.append("HIGH_VOL")
+    if state.get("confidence", 0) <= 1:
+        if "LOW_CONFIDENCE" not in c.risk_tags:
+            c.risk_tags.append("LOW_CONFIDENCE")
     if s_c3 < 2:
         if "POOR_RR" not in c.risk_tags:
             c.risk_tags.append("POOR_RR")

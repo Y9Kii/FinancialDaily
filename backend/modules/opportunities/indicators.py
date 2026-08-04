@@ -260,6 +260,21 @@ def mtf_weight(tf, base=1.0):
     return w.get(tf, 1.0) * base
 
 
+def atr_percentile(high, low, close, period=14, lookback=100):
+    tr = pd.concat([
+        high - low,
+        (high - close.shift(1)).abs(),
+        (low - close.shift(1)).abs()
+    ], axis=1).max(axis=1)
+    atr = tr.rolling(period).mean()
+    if len(atr.dropna()) < lookback:
+        return 0.5
+    recent_atr = atr.iloc[-1]
+    historical = atr.dropna().iloc[-lookback:]
+    rank = (historical < recent_atr).sum() / len(historical)
+    return round(rank, 3)
+
+
 def detect_direction(df):
     """Multi-signal direction detection using regime-detection methodology.
     
@@ -354,3 +369,70 @@ def detect_direction(df):
         return "short", 0, "range_bias", f"区间偏下, 距跌破{last_close-range_low:.1%}"
 
     return "wait", 0, "no_signal", "区间中部无方向"
+
+
+def detect_market_state(df, lookback_range=20, lookback_atr=100):
+    if df is None or len(df) < 25:
+        return {
+            "direction": "wait", "trend_strength": 1, "adx_value": 0,
+            "volatility": "normal", "atr_percentile": 0.5,
+            "quadrant": "unknown", "confidence": 0, "source": "no_data",
+            "details": "data insufficient", "position_mult": 0.0
+        }
+
+    direction, conf, source, details = detect_direction(df)
+
+    adx_val = 20.0
+    try:
+        adx_val = float(calc_adx(df).iloc[-1])
+    except:
+        pass
+
+    if adx_val >= 50:        adx_tier, adx_label, adx_mult = 7, "extreme", 1.25
+    elif adx_val >= 40:      adx_tier, adx_label, adx_mult = 6, "strong", 1.15
+    elif adx_val >= 30:      adx_tier, adx_label, adx_mult = 5, "moderate_strong", 1.0
+    elif adx_val >= 25:      adx_tier, adx_label, adx_mult = 4, "moderate", 0.9
+    elif adx_val >= 20:      adx_tier, adx_label, adx_mult = 3, "weak", 0.75
+    elif adx_val >= 15:      adx_tier, adx_label, adx_mult = 2, "transitional", 0.65
+    else:                    adx_tier, adx_label, adx_mult = 1, "dead", 0.50
+
+    atr_pct = atr_percentile(df["high"], df["low"], df["close"], lookback=lookback_atr)
+
+    if atr_pct < 0.15:           vol_label, vol_mult = "extreme_low", 1.25
+    elif atr_pct < 0.30:         vol_label, vol_mult = "low", 1.0
+    elif atr_pct < 0.70:         vol_label, vol_mult = "normal", 0.85
+    elif atr_pct < 0.85:         vol_label, vol_mult = "high", 0.50
+    else:                        vol_label, vol_mult = "extreme_high", 0.25
+
+    if conf >= 2:      conf_mult = 1.0
+    elif conf == 1:    conf_mult = 0.7
+    else:              conf_mult = 0.5
+
+    is_trending = adx_val >= 20
+    vol_class = "low" if atr_pct < 0.30 else ("high" if atr_pct > 0.70 else "normal")
+    dir_label = "up" if direction == "long" else ("down" if direction == "short" else "none")
+
+    if is_trending:
+        quadrant = f"{vol_class}_vol_trend_{dir_label}"
+    else:
+        quadrant = f"{vol_class}_vol_range"
+
+    position_mult = round(adx_mult * vol_mult * conf_mult, 3)
+    position_mult = max(0.05, position_mult)
+
+    return {
+        "direction": direction,
+        "trend_strength": adx_tier,
+        "adx_value": round(adx_val, 1),
+        "volatility": vol_label,
+        "atr_percentile": round(atr_pct, 3),
+        "quadrant": quadrant,
+        "confidence": conf,
+        "source": source,
+        "details": details,
+        "position_mult": position_mult,
+        "adx_label": adx_label,
+        "vol_mult": vol_mult,
+        "adx_mult": adx_mult,
+        "conf_mult": conf_mult,
+    }
