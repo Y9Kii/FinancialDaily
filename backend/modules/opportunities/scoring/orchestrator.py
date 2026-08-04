@@ -12,7 +12,7 @@ from backend.modules.opportunities.scoring.sl_tp import _detect_effective_ema, _
 from backend.modules.opportunities.scoring.wick_quality import score_wick_quality
 from backend.modules.opportunities.scoring.ema_bounce import score_ema_bounce
 from backend.modules.opportunities.indicators import (
-    detect_swing_points, calc_atr, calc_adx, calc_ema, calc_rsi,
+    detect_direction, detect_swing_points, calc_atr, calc_adx, calc_ema, calc_rsi,
     check_market_structure, check_ema_alignment,
     detect_wicks, check_volume_confirmation, check_mtf_consistency,
     mtf_weight, detect_regime, detect_patterns
@@ -37,16 +37,18 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     if df_1d is None or len(df_1d) < 20:
         return None
 
-    struct = check_market_structure(df_1d, lookback=5)
-    ema_dir = check_ema_alignment(df_1d) if len(df_1d) >= 55 else "neutral"
-    sd = struct["direction"]
+    # Direction: multi-signal voting (breakout + trend + structure)
+    direction, conf, source, dir_details = detect_direction(df_1d)
 
-    if sd == "bullish" or ema_dir == "bullish":
-        direction = "long"
-    elif sd == "bearish" or ema_dir == "bearish":
-        direction = "short"
-    else:
-        direction = "wait"
+    # Fallback: if 1d is wait, try 4h
+    if direction == "wait" and df_4h is not None and len(df_4h) >= 25:
+        dir_4h, conf_4h, src_4h, det_4h = detect_direction(df_4h)
+        if dir_4h != "wait":
+            direction = dir_4h
+            conf = max(0, conf_4h - 1)
+            source = src_4h + "(4h)"
+            dir_details = det_4h + " [4h回退]"
+            c.risk_tags.append("SHORT_TERM")
 
     if direction == "wait":
         c.direction = "wait"
@@ -55,7 +57,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
         return c
 
     c.direction = direction
-    c.cycle_label = f"struct: {sd} | EMA: {ema_dir}"
+    c.cycle_label = f"dir: {direction}(c{conf}) [{source}] {dir_details}"
     regime_1d = detect_regime(df_1d) if df_1d is not None else {"regime": "unknown"}
     regime_4h = detect_regime(df_4h) if df_4h is not None else {"regime": "unknown"}
     regime_1h = detect_regime(df_1h) if df_1h is not None else {"regime": "unknown"}

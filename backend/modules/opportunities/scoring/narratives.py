@@ -82,7 +82,10 @@ def _narrate_ema(a2):
 
 
 def _narrate_adx(a3):
-    n = float(_extract_number(a3.rationale))
+    try:
+        n = float(_extract_number(a3.rationale))
+    except (ValueError, IndexError):
+        return "趋势判断数据异常。"
     if n >= 40: return "\u8d8b\u52bf\u975e\u5e38\u5f3a\u52b2\uff0c\u987a\u52bf\u4ea4\u6613\u6709\u5229\u3002"
     if n >= 25: return "\u5904\u4e8e\u6709\u6548\u8d8b\u52bf\u533a\u95f4\uff0c\u65b9\u5411\u6027\u4ea4\u6613\u53ef\u884c\u3002"
     if n >= 20: return "\u8d8b\u52bf\u5f31\uff0c\u9700\u5173\u6ce8\u662f\u5426\u8f6c\u4e3a\u9707\u8361\u5e02\u573a\u3002"

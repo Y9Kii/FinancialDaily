@@ -258,3 +258,99 @@ def check_mtf_consistency(ohlcv_data, direction):
 def mtf_weight(tf, base=1.0):
     w = {"1d": 1.5, "4h": 1.2, "1h": 1.0, "15m": 0.6, "5m": 0.4}
     return w.get(tf, 1.0) * base
+
+
+def detect_direction(df):
+    """Multi-signal direction detection using regime-detection methodology.
+    
+    Three independent signals vote on direction. 2+ votes = confirmed.
+    0-1 votes = check shorter TF as fallback.
+    
+    Signal 1 - Breakout: price breaks recent N-bar range (fastest, from breakout-trade-planner)
+    Signal 2 - Trend: EMA20 slope + price position (medium, from regime-detection skill)
+    Signal 3 - Structure: HH/HL swing pairs (slowest, original method)
+    
+    Returns: (direction, confidence, source, details)
+        direction: 'long', 'short', or 'wait'
+        confidence: 1-3 (low-high)
+        source: which signals agreed
+        details: human-readable rationale
+    """
+    if df is None or len(df) < 25:
+        return "wait", 0, "insufficient", "数据不足"
+
+    last_close = float(df["close"].iloc[-1])
+    last_high = float(df["high"].iloc[-1])
+    last_low = float(df["low"].iloc[-1])
+    last_range = last_high - last_low
+
+    # === Signal 1: Breakout (N=20 range) ===
+    n = min(20, len(df) - 1)
+    range_high = float(df["high"].iloc[-n:-1].max())
+    range_low = float(df["low"].iloc[-n:-1].min())
+
+    breakout_long = last_close > range_high
+    breakout_short = last_close < range_low
+    
+    # Check conviction: close in upper/lower 70% of bar
+    conviction_long = (last_close - last_low) / max(last_range, 0.0001) if breakout_long else 0
+    conviction_short = (last_high - last_close) / max(last_range, 0.0001) if breakout_short else 0
+
+    vote_breakout = 0
+    if breakout_long and conviction_long >= 0.7:
+        vote_breakout = 1
+    elif breakout_short and conviction_short >= 0.7:
+        vote_breakout = -1
+
+    # === Signal 2: EMA20 slope + price position ===
+    ema20 = calc_ema(df, 20)
+    ema_slope = float(ema20.iloc[-1]) - float(ema20.iloc[-5])  # 5-bar slope
+    price_above_ema = last_close > float(ema20.iloc[-1])
+
+    vote_trend = 0
+    if ema_slope > 0 and price_above_ema:
+        vote_trend = 1
+    elif ema_slope < 0 and not price_above_ema:
+        vote_trend = -1
+
+    # === Signal 3: Swing structure (original method, relaxed) ===
+    vote_structure = 0
+    try:
+        struct = check_market_structure(df, lookback=5)
+        if struct["direction"] == "bullish":
+            vote_structure = 1
+        elif struct["direction"] == "bearish":
+            vote_structure = -1
+    except:
+        pass
+
+    # === Tally votes ===
+    votes_long = (1 if vote_breakout == 1 else 0) + (1 if vote_trend == 1 else 0) + (1 if vote_structure == 1 else 0)
+    votes_short = (1 if vote_breakout == -1 else 0) + (1 if vote_trend == -1 else 0) + (1 if vote_structure == -1 else 0)
+
+    signal_names = []
+    if vote_breakout != 0: signal_names.append("突破")
+    if vote_trend != 0: signal_names.append("趋势")
+    if vote_structure != 0: signal_names.append("结构")
+
+    if votes_long >= 2:
+        conf = min(3, votes_long)
+        return "long", conf, "+".join(signal_names), f"{n}日突破={breakout_long} 趋势={'多' if vote_trend==1 else '-'} 结构={'多' if vote_structure==1 else '-'}"
+    elif votes_short >= 2:
+        conf = min(3, votes_short)
+        return "short", conf, "+".join(signal_names), f"{n}日突破={breakout_short} 趋势={'空' if vote_trend==-1 else '-'} 结构={'空' if vote_structure==-1 else '-'}"
+
+    # Single vote: weak signal
+    if votes_long >= 1:
+        return "long", 1, "+".join(signal_names), f"弱信号: {'突破' if vote_breakout==1 else ''}{'趋势' if vote_trend==1 else ''}{'结构' if vote_structure==1 else ''}"
+    elif votes_short >= 1:
+        return "short", 1, "+".join(signal_names), f"弱信号: {'突破' if vote_breakout==-1 else ''}{'趋势' if vote_trend==-1 else ''}{'结构' if vote_structure==-1 else ''}"
+
+    # No votes: check range position for bias
+    range_mid = (range_high + range_low) / 2
+    if last_close > range_mid * 1.01:
+        return "long", 0, "range_bias", f"区间偏上, 距突破{range_high-last_close:.1%}"
+    elif last_close < range_mid * 0.99:
+        return "short", 0, "range_bias", f"区间偏下, 距跌破{last_close-range_low:.1%}"
+
+    return "wait", 0, "no_signal", "区间中部无方向"
