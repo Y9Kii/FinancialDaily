@@ -121,30 +121,24 @@ def _compute_final_grade(total_score):
         return "C"
 
 
-def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h, vol_4h="normal", vol_1h="normal"):
+def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h, vol_4h="normal", vol_1h="normal", dir_1d=None, dir_1h=None):
     """Classify into one of 16 trade types."""
     tt = TradeTypeInfo()
 
-    def tf_trend(df):
-        if df is None or len(df) < 55:
+    # Trend alignment: compare environment/trading layer direction vs trade direction
+    def trend_align(market_dir, trade_dir):
+        if market_dir is None or market_dir == "wait":
             return "neutral"
-        struct = check_market_structure(df, lookback=5)
-        ema = check_ema_alignment(df)
-        if struct["direction"] == "bullish" or ema == "bullish":
-            return "bullish"
-        elif struct["direction"] == "bearish" or ema == "bearish":
-            return "bearish"
-        return "neutral"
+        return "aligned" if market_dir == trade_dir else "opposed"
 
-    big_trend = tf_trend(df_1d)
-    small_trend = tf_trend(df_1h)
     td = "bullish" if direction == "long" else "bearish"
-
-    if big_trend == td and small_trend == td:
+    big_align = trend_align(dir_1d, direction)
+    small_align = trend_align(dir_1h, direction)
+    if big_align == "aligned" and small_align == "aligned":
         tt.trend_mode = "shun_da_shun_xiao"
-    elif big_trend == td and small_trend != td:
+    elif big_align == "aligned" and small_align != "aligned":
         tt.trend_mode = "shun_da_ni_xiao"
-    elif big_trend != td and small_trend == td:
+    elif big_align != "aligned" and small_align == "aligned":
         tt.trend_mode = "shun_xiao_ni_da"
     else:
         tt.trend_mode = "ni_da_ni_xiao"
