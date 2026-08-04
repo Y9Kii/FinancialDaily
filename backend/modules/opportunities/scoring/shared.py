@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 import pandas as pd
 import numpy as np
-from backend.modules.opportunities.indicators import check_market_structure, check_ema_alignment, detect_swing_points, calc_atr, calc_rsi, calc_ema, calc_adx, detect_regime, check_mtf_consistency
+from backend.modules.opportunities.indicators import check_market_structure, check_ema_alignment, detect_swing_points, calc_atr, calc_rsi, calc_ema, calc_adx, detect_regime, check_mtf_consistency, rsi_thresholds
 
 # Tier weight multipliers (S/A/B/C)
 TIER = {
@@ -121,7 +121,7 @@ def _compute_final_grade(total_score):
         return "C"
 
 
-def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h):
+def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h, vol_4h="normal", vol_1h="normal"):
     """Classify into one of 16 trade types."""
     tt = TradeTypeInfo()
 
@@ -153,10 +153,12 @@ def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h):
     is_left_big = False; is_left_small = False
     if df_4h is not None and len(df_4h) >= 20:
         rsi_4h = float(calc_rsi(df_4h).dropna().iloc[-1])
-        is_left_big = (direction == "long" and rsi_4h < 40) or (direction == "short" and rsi_4h > 60)
+        lo4, hi4 = rsi_thresholds(vol_4h)
+        is_left_big = (direction == "long" and rsi_4h < lo4) or (direction == "short" and rsi_4h > hi4)
     if df_1h is not None and len(df_1h) >= 20:
         rsi_1h = float(calc_rsi(df_1h).dropna().iloc[-1])
-        is_left_small = (direction == "long" and rsi_1h < 35) or (direction == "short" and rsi_1h > 65)
+        lo1, hi1 = rsi_thresholds(vol_1h)
+        is_left_small = (direction == "long" and rsi_1h < lo1) or (direction == "short" and rsi_1h > hi1)
 
     if not is_left_big and not is_left_small:
         tt.entry_mode = "da_you_xiao_you"

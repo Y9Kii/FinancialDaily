@@ -71,7 +71,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     c.regime_4h = env_4h["quadrant"] if env_4h else "N/A"
     c.regime_1h = trade_1h["quadrant"] if trade_1h else "N/A"
 
-    c.trade_type = _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h)
+    c.trade_type = _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h, env_4h.get("volatility", "normal") if env_4h else "normal", trade_1h.get("volatility", "normal") if trade_1h else "normal")
     tt = c.trade_type
     c.cycle_label += f" [{tt.trend_mode}/{tt.entry_mode}]"
 

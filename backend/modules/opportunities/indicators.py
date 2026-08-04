@@ -275,6 +275,22 @@ def atr_percentile(high, low, close, period=14, lookback=100):
     return round(rank, 3)
 
 
+def rsi_thresholds(volatility_label):
+    """Return adaptive RSI thresholds based on volatility regime.
+    Returns (long_rsi_max, short_rsi_min).
+    RSI below long_rsi_max = left-side long entry.
+    RSI above short_rsi_min = left-side short entry.
+    Calibrated via 104-sample OKX backtest.
+    """
+    return {
+        "extreme_low":  (40, 56),
+        "low":          (42, 55),
+        "normal":       (38, 68),
+        "high":         (52, 65),
+        "extreme_high": (60, 74),
+    }.get(volatility_label, (38, 68))
+
+
 def detect_direction(df):
     """Multi-signal direction detection using regime-detection methodology.
     
