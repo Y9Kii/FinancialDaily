@@ -1,7 +1,7 @@
 """Main scoring orchestrator: score_symbol() and run_screening()."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from backend.modules.opportunities.scoring.shared import Scorecard, TradeLevels, TradeTypeInfo, IndicatorDetail, TIER, INDICATOR_BUDGET, EX_CONDITIONS, _detail, _compute_final_grade, _detect_trade_type
+from backend.modules.opportunities.scoring.shared import Scorecard, TradeLevels, TradeTypeInfo, IndicatorDetail, TIER, TREND_WEIGHTS, INDICATOR_BUDGET, EX_CONDITIONS, _detail, _compute_final_grade, _detect_trade_type
 from backend.modules.opportunities.scoring.trend import _score_trend_structure, _score_trend_ema, _score_trend_adx, _score_trend_mtf_consistency
 from backend.modules.opportunities.scoring.momentum import _score_momentum_rsi, _score_momentum_extreme, _score_momentum_macd, _score_momentum_volume
 from backend.modules.opportunities.scoring.position import _score_position_sr, _score_position_distance, _score_position_rr_v81
@@ -353,69 +353,76 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
 
     # === SCORE ALL INDICATORS (tier-weighted) ===
     c.total = 0.0
+    # Trend market tier mapping (B6->A, B4->B, B2->B, B3->C)
+    trend_tier = {
+        "A1_structure": "S", "A2_ema": "S", "A3_adx": "S", "C3_rr": "S",
+        "C1_sr": "A", "A4_mtf": "A", "B6_ema": "A",
+        "C2_distance": "B", "B1_rsi_slope": "B", "B5_wick": "B", "B4_volume": "B", "B2_extreme": "B",
+        "D2_vol": "C", "B3_macd": "C", "D3_corr": "C", "E1_funding": "C", "E2_btc": "C", "E3_fg": "C",
+    }
 
-    # S-tier (80 pts budget)
+    # S-tier (x2.5)
     s_a1, r_a1 = _score_trend_structure(df_1d, df_4h)
     c.details.append(_detail("A1_structure", "struct+EMA", "S", s_a1, 12, r_a1))
-    c.total += (s_a1 / 12) * INDICATOR_BUDGET["A1_structure"]
+    c.total += s_a1 * TREND_WEIGHTS[trend_tier["A1_structure"]]
 
     s_a2, r_a2 = _score_trend_ema(df_1d, df_4h)
     c.details.append(_detail("A2_ema", "EMA alignment", "S", s_a2, 10, r_a2))
-    c.total += (s_a2 / 10) * INDICATOR_BUDGET["A2_ema"]
+    c.total += s_a2 * TREND_WEIGHTS[trend_tier["A2_ema"]]
 
     s_a3, r_a3 = _score_trend_adx(df_1d)
     c.details.append(_detail("A3_adx", "ADX", "S", s_a3, 8, r_a3))
-    c.total += (s_a3 / 8) * INDICATOR_BUDGET["A3_adx"]
+    c.total += s_a3 * TREND_WEIGHTS[trend_tier["A3_adx"]]
 
     s_c3, r_c3 = _score_position_rr_v81(tl.rr_tp2)
     c.details.append(_detail("C3_rr", "R:R", "S", s_c3, 7, r_c3))
-    c.total += (s_c3 / 7) * INDICATOR_BUDGET["C3_rr"]
+    c.total += s_c3 * TREND_WEIGHTS[trend_tier["C3_rr"]]
 
-    # A-tier (40 pts budget)
+    # A-tier (x2.0)
     s_a4, r_a4 = _score_trend_mtf_consistency(ohlcv_data, direction)
     c.details.append(_detail("A4_mtf", "MTF consistency", "A", s_a4, 5, r_a4))
-    c.total += (s_a4 / 5) * INDICATOR_BUDGET["A4_mtf"]
+    c.total += s_a4 * TREND_WEIGHTS[trend_tier["A4_mtf"]]
 
     s_b2, r_b2 = _score_momentum_extreme(ohlcv_data, direction)
-    c.details.append(_detail("B2_extreme", "RSI extreme", "A", s_b2, 7, r_b2))
-    c.total += (s_b2 / 7) * INDICATOR_BUDGET["B2_extreme"]
+    c.details.append(_detail("B2_extreme", "RSI extreme", "B", s_b2, 7, r_b2))
+    c.total += s_b2 * TREND_WEIGHTS[trend_tier["B2_extreme"]]
 
     s_c1, r_c1 = _score_position_sr(sr_result, c.price, direction)
     c.details.append(_detail("C1_sr", "S/R quality", "A", s_c1, 8, r_c1))
-    c.total += (s_c1 / 8) * INDICATOR_BUDGET["C1_sr"]
+    c.total += s_c1 * TREND_WEIGHTS[trend_tier["C1_sr"]]
 
-    # B-tier (30 pts budget)
+    # B-tier (x1.0)
     s_b1, r_b1 = _score_momentum_rsi(ohlcv_data, direction)
     c.details.append(_detail("B1_rsi_slope", "RSI slope", "B", s_b1, 8, r_b1))
-    c.total += (s_b1 / 8) * INDICATOR_BUDGET["B1_rsi_slope"]
+    c.total += s_b1 * TREND_WEIGHTS[trend_tier["B1_rsi_slope"]]
 
     s_b3, r_b3 = _score_momentum_macd(ohlcv_data, direction)
-    c.details.append(_detail("B3_macd", "MACD", "B", s_b3, 6, r_b3))
-    c.total += (s_b3 / 6) * INDICATOR_BUDGET["B3_macd"]
+    c.details.append(_detail("B3_macd", "MACD", "C", s_b3, 6, r_b3))
+    c.total += s_b3 * TREND_WEIGHTS[trend_tier["B3_macd"]]
 
     s_c2, r_c2 = _score_position_distance(sr_result, c.price, direction)
     c.details.append(_detail("C2_distance", "Distance to S/R", "B", s_c2, 5, r_c2))
-    c.total += (s_c2 / 5) * INDICATOR_BUDGET["C2_distance"]
+    c.total += s_c2 * TREND_WEIGHTS[trend_tier["C2_distance"]]
 
     s_wick, r_wick = score_wick_quality(ohlcv_data, direction, sr_result)
     c.details.append(_detail("B5_wick", "Wick quality", "B", s_wick, 8, r_wick))
-    c.total += (s_wick / 8) * INDICATOR_BUDGET["B5_wick"]
+    c.total += s_wick * TREND_WEIGHTS[trend_tier["B5_wick"]]
 
     s_ema_b, r_ema_b = score_ema_bounce(ohlcv_data, direction, tl.entry_price)
-    c.details.append(_detail("B6_ema", "EMA bounce", "B", s_ema_b, 8, r_ema_b))
-    c.total += (s_ema_b / 8) * INDICATOR_BUDGET["B6_ema"]
+    c.details.append(_detail("B6_ema", "EMA bounce", "A", s_ema_b, 8, r_ema_b))
+    c.total += s_ema_b * TREND_WEIGHTS[trend_tier["B6_ema"]]
 
-    # C-tier (20 pts budget)
+    # C-tier (x0.5)
     s_b4, r_b4 = _score_momentum_volume(df_1d, symbol, direction)
-    c.details.append(_detail("B4_volume", "Volume", "C", s_b4, 4, r_b4))
-    c.total += (s_b4 / 4) * INDICATOR_BUDGET["B4_volume"]
+    c.details.append(_detail("B4_volume", "Volume", "B", s_b4, 4, r_b4))
+    c.total += s_b4 * TREND_WEIGHTS[trend_tier["B4_volume"]]
 
     s_d2, r_d2 = _score_risk_volatility(atr_pct)
     c.details.append(_detail("D2_vol", "Volatility", "C", s_d2, 4, r_d2))
-    c.total += (s_d2 / 4) * INDICATOR_BUDGET["D2_vol"]
+    c.total += s_d2 * TREND_WEIGHTS[trend_tier["D2_vol"]]
 
     c.details.append(_detail("D3_corr", "Correlation", "C", 3, 3, "正常(简化评估)"))
-    c.total += (3 / 3) * INDICATOR_BUDGET["D3_corr"]
+    c.total += 3 * TREND_WEIGHTS[trend_tier["D3_corr"]]
 
     funding_rate = None
     if c.asset_type == "crypto":
@@ -429,15 +436,15 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
             pass
     s_e1, r_e1 = _score_context_funding(funding_rate)
     c.details.append(_detail("E1_funding", "Funding rate", "C", s_e1, 2, r_e1))
-    c.total += (s_e1 / 2) * INDICATOR_BUDGET["E1_funding"]
+    c.total += s_e1 * TREND_WEIGHTS[trend_tier["E1_funding"]]
 
     s_e2, r_e2 = _score_context_btc(btc_change, direction)
     c.details.append(_detail("E2_btc", "BTC correlation", "C", s_e2, 2, r_e2))
-    c.total += (s_e2 / 2) * INDICATOR_BUDGET["E2_btc"]
+    c.total += s_e2 * TREND_WEIGHTS[trend_tier["E2_btc"]]
 
     s_e3, r_e3 = _score_context_fear_greed(fg)
     c.details.append(_detail("E3_fg", "Fear & Greed", "C", s_e3, 1, r_e3))
-    c.total += (s_e3 / 1) * INDICATOR_BUDGET["E3_fg"]
+    c.total += s_e3 * TREND_WEIGHTS[trend_tier["E3_fg"]]
 
 
     c.total = round(c.total, 1)

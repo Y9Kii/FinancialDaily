@@ -13,6 +13,14 @@ TIER = {
     "C": 0.5,
 }
 
+# Trend-market weights (no budget cap, pure multiplier)
+TREND_WEIGHTS = {
+    "S": 2.5,
+    "A": 2.0,
+    "B": 1.0,
+    "C": 0.5,
+}
+
 # Tier budget allocation (total = 170)
 # Each tier has a fixed point budget; indicators within each tier split by priority
 TIER_BUDGET = {
@@ -107,11 +115,11 @@ def _compute_final_grade(total_score):
     Thresholds: SSS>=118, SS>=110, S>=102, A>=90, B>=60, C<60.
     Calibrated for budget-based scoring (S=80, A=40, B=30, C=20, total=170).
     """
-    if total_score >= 118:
+    if total_score >= 117:
         return "SSS"
-    elif total_score >= 110:
+    elif total_score >= 113:
         return "SS"
-    elif total_score >= 102:
+    elif total_score >= 106:
         return "S"
     elif total_score >= 90:
         return "A"
