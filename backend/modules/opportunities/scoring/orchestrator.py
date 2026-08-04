@@ -37,20 +37,13 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     if df_1d is None or len(df_1d) < 20:
         return None
 
-    # Unified market state detection (direction + trend strength + volatility + quadrant)
-    state = detect_market_state(df_1d)
-    direction = state["direction"]
+    # === LAYER 1: Environment (1d + 4h) ===
+    env_1d = detect_market_state(df_1d)
+    env_4h = detect_market_state(df_4h) if df_4h is not None and len(df_4h) >= 25 else None
 
-    # Fallback: if 1d is wait, try 4h
-    if direction == "wait" and df_4h is not None and len(df_4h) >= 25:
-        state_4h = detect_market_state(df_4h)
-        if state_4h["direction"] != "wait":
-            state = state_4h
-            direction = state["direction"]
-            state["confidence"] = max(0, state["confidence"] - 1)
-            state["source"] = state["source"] + "(4h)"
-            state["details"] = state["details"] + " [4h回退]"
-            c.risk_tags.append("SHORT_TERM")
+    # Resolve direction from environment layer
+    direction, env_state, env_tags = _resolve_env_direction(env_1d, env_4h)
+    c.risk_tags.extend(env_tags)
 
     if direction == "wait":
         c.direction = "wait"
@@ -59,11 +52,24 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
         return c
 
     c.direction = direction
-    c.cycle_label = f"{state['quadrant']} | dir:{direction} c{state['confidence']} [{state['source']}] {state['details']}"
-    # Regime info from unified market state
-    c.regime_1d = state["quadrant"]
-    c.regime_4h = "-"
-    c.regime_1h = "-"
+    c.cycle_label = (
+        f"1d[{env_1d['quadrant']}] 4h[{env_4h['quadrant'] if env_4h else 'N/A'}] | "
+        f"dir:{direction} c{env_1d['confidence']} [{env_1d['source']}] {env_1d['details']}"
+    )
+
+    # === LAYER 2: Trading (1h) ===
+    trade_1h = detect_market_state(df_1h) if df_1h is not None and len(df_1h) >= 25 else None
+
+    # Position multiplier: env base x 1h trend adjustment
+    env_pos_mult = env_state.get("position_mult", 1.0)
+    if trade_1h:
+        # If 1h direction conflicts with environment, reduce confidence
+        if trade_1h["direction"] != "wait" and trade_1h["direction"] != direction:
+            env_pos_mult *= 0.8
+    # Regime info from multi-TF market state
+    c.regime_1d = env_1d["quadrant"]
+    c.regime_4h = env_4h["quadrant"] if env_4h else "N/A"
+    c.regime_1h = trade_1h["quadrant"] if trade_1h else "N/A"
 
     c.trade_type = _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h)
     tt = c.trade_type
@@ -81,8 +87,8 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
         vol_capped_pct = min(tt.position_pct, target_daily_vol / max(instrument_daily_vol, 0.005) * 100)
         tt.position_pct = round(max(0.1, vol_capped_pct), 1)
 
-    # Apply market state position multiplier
-    tt.position_pct = round(tt.position_pct * state.get("position_mult", 1.0), 1)
+    # Apply market state position multiplier (environment + trading layer)
+    tt.position_pct = round(tt.position_pct * env_pos_mult, 1)
     tt.position_pct = max(0.1, tt.position_pct)
 
     tl = TradeLevels()
@@ -480,17 +486,20 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     if atr_pct > 7:
         if "EXTREME_VOL" not in c.risk_tags:
             c.risk_tags.append("EXTREME_VOL")
-    # Market state based risk tags
-    quad = state.get("quadrant", "")
+    # Market state based risk tags (from environment layer)
+    quad = env_state.get("quadrant", "")
     if "range" in quad:
         if "RANGING" not in c.risk_tags:
             c.risk_tags.append("RANGING")
     if "high_vol" in quad:
         if "HIGH_VOL" not in c.risk_tags:
             c.risk_tags.append("HIGH_VOL")
-    if state.get("confidence", 0) <= 1:
+    if env_state.get("confidence", 0) <= 1:
         if "LOW_CONFIDENCE" not in c.risk_tags:
             c.risk_tags.append("LOW_CONFIDENCE")
+    if trade_1h and trade_1h.get("direction") != "wait" and trade_1h.get("direction") != direction:
+        if "TF_CONFLICT" not in c.risk_tags:
+            c.risk_tags.append("TF_CONFLICT")
     if s_c3 < 2:
         if "POOR_RR" not in c.risk_tags:
             c.risk_tags.append("POOR_RR")
@@ -504,6 +513,55 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     c.invalidation = _generate_invalidation(c, atr_pct)
 
     return c
+
+
+def _resolve_env_direction(env_1d, env_4h):
+    """Resolve direction from 1d + 4h environment layer.
+    
+    Rules:
+    - 1d has direction + 4h agrees -> normal
+    - 1d has direction + 4h opposite -> 1d wins, position x0.7, DISAGREEMENT tag
+    - 1d has direction + 4h wait -> normal
+    - 1d wait + 4h has direction -> use 4h, position x0.5, SHORT_TERM tag
+    - Both wait -> NO_DIRECTION
+    
+    Returns: (direction, env_state_dict, risk_tags_list)
+    """
+    d1 = env_1d["direction"]
+    d4 = env_4h["direction"] if env_4h else "wait"
+    tags = []
+    
+    env_state = {
+        "position_mult": env_1d["position_mult"],
+        "quadrant": env_1d["quadrant"],
+        "confidence": env_1d["confidence"],
+    }
+    
+    if d1 != "wait":
+        if d4 == d1:
+            # Agreement: use 1d as-is
+            pass
+        elif d4 == "wait":
+            # 1d has signal, 4h no signal: use 1d
+            pass
+        else:
+            # Disagreement: 1d wins but discount
+            env_state["position_mult"] *= 0.7
+            tags.append("DISAGREEMENT")
+        return d1, env_state, tags
+    
+    # 1d is wait
+    if d4 != "wait":
+        # Use 4h as short-term fallback
+        env_state["position_mult"] = env_4h["position_mult"] * 0.5
+        env_state["quadrant"] = env_4h["quadrant"]
+        env_state["confidence"] = max(0, env_4h["confidence"] - 1)
+        tags.append("SHORT_TERM")
+        return d4, env_state, tags
+    
+    # Both wait
+    return "wait", env_state, tags
+
 
 
 def check_portfolio_risk(results, total_nav=10000):
