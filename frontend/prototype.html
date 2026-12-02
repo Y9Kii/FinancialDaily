@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交易机会 UI 原型 v2</title>
+<style>
+:root {
+  --bg: #0a0e1a; --card: rgba(15,23,42,0.85); --text: #e8ecf1;
+  --text-secondary: #8b949e; --text-muted: #484f58;
+  --border: rgba(255,255,255,0.06); --border-strong: rgba(255,255,255,0.12);
+  --accent: #3fb950; --red: #f85149; --amber: #d2991d;
+  --tier-s: #6c5ce7; --tier-s-bg: rgba(108,92,231,0.18);
+  --tier-a: #3498db; --tier-a-bg: rgba(52,152,219,0.15);
+  --tier-b: #3fb950; --tier-b-bg: rgba(63,185,80,0.15);
+  --tier-c: #8b949e; --tier-c-bg: rgba(139,148,158,0.10);
+  --radius: 12px; --radius-sm: 8px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: 'Geist', -apple-system, sans-serif; line-height: 1.6;
+  padding: 2rem; min-height: 100vh;
+  max-width: 800px; margin: 0 auto;
+}
+h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; color: var(--text-secondary); letter-spacing: 0.02em; }
+.section { margin-bottom: 2.5rem; }
+
+/* ---- Card ---- */
+.card {
+  background: var(--card); backdrop-filter: blur(20px);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden; transition: all 0.25s;
+  max-width: 480px;
+}
+.card::before {
+  content:""; display:block; height:1px;
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,0.08),transparent);
+}
+.card:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,0,0,0.45); }
+
+.pick-compact { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:0.75rem; padding:0.75rem 1rem; cursor:pointer; }
+.pick-rank { font-size:0.75rem; font-weight:700; font-family: 'Geist Mono', monospace; min-width:20px; }
+.pick-symbol { font-size:0.9375rem; font-weight:700; }
+.pick-meta { font-size:0.6875rem; color:var(--text-secondary); }
+.pick-score { text-align:right; }
+.pick-score-val { font-size:1.25rem; font-weight:800; font-family: 'Geist Mono', monospace; line-height:1; }
+.pick-score-label { font-size:0.5625rem; color:var(--text-muted); }
+
+/* Grade badges */
+.grade-badge {
+  display:inline-flex; align-items:center; justify-content:center;
+  font-weight:800; font-size:0.625rem; min-width:22px; height:18px;
+  padding:0 4px; border-radius:4px; font-family: 'Geist Mono', monospace;
+}
+.grade-SSS {
+  background:linear-gradient(135deg,#ff0080,#ff8c00,#40e0d0,#8b5cf6);
+  background-size:300% auto; animation:rainbow 4s linear infinite; color:#fff;
+}
+.grade-SS { background:linear-gradient(135deg,#c9a84c,#f0d060,#8b6914); color:#1a1a0a; }
+.grade-S { background:linear-gradient(135deg,#d4a017,#f0c040); color:#1a1a0a; }
+.grade-A { background:rgba(63,185,80,0.15); color:#3fb950; }
+.grade-B { background:rgba(139,148,158,0.12); color:#8b949e; }
+.grade-C { background:rgba(139,148,158,0.08); color:#484f58; }
+@keyframes rainbow { 0%{background-position:0%} 100%{background-position:300%} }
+
+/* EX badge - RED, the only red label */
+.ex-badge {
+  display:inline-flex; align-items:center; justify-content:center;
+  font-weight:700; font-size:0.5625rem; min-width:18px; height:16px;
+  padding:0 3px; border-radius:3px; font-family: 'Geist Mono', monospace;
+  background:rgba(248,81,73,0.18); color:var(--red); border:1px solid rgba(248,81,73,0.3);
+}
+
+/* Tags */
+.tag { display:inline-flex; font-size:0.5625rem; padding:0 5px; border-radius:3px; font-weight:550; }
+.tag-ex { background:rgba(248,81,73,0.12); color:var(--red); }
+.tag-risk { background:rgba(210,153,29,0.10); color:var(--amber); }
+
+/* ---- TP Bar ---- */
+.tp-bar-wrap { padding:0.5rem 1rem 0.75rem; }
+.tp-bar { display:flex; height:8px; border-radius:4px; overflow:hidden; margin-bottom:0.375rem; }
+.tp-seg-tp1 { background: linear-gradient(90deg, var(--amber), #c98b1a); }
+.tp-seg-tp2 { background: linear-gradient(90deg, #c98b1a, var(--accent)); }
+.tp-seg-tp3 { background: var(--accent); opacity:0.75; }
+.tp-bar-labels { display:flex; justify-content:space-between; }
+.tp-bar-label { font-family:'Geist Mono',monospace; font-size:0.5625rem; color:var(--text-secondary); }
+.tp-bar-footer { display:flex; justify-content:center; gap:1rem; margin-top:0.375rem; font-size:0.625rem; color:var(--text-secondary); }
+.tp-bar-footer .rr { color:var(--accent); font-weight:700; font-family:'Geist Mono',monospace; }
+.tp-bar-footer .move-sl { color:var(--amber); }
+
+/* ---- Modal ---- */
+.modal-overlay {
+  background:rgba(0,0,0,0.7); backdrop-filter:blur(12px);
+  border:1px solid var(--border); border-radius:16px;
+  padding:1.5rem;
+}
+.modal-header { display:flex; align-items:center; gap:0.5rem; margin-bottom:0.75rem; flex-wrap:wrap; }
+.modal-tabs { display:flex; gap:0.25rem; margin-bottom:0.75rem; border-bottom:1px solid var(--border); padding-bottom:0.5rem; }
+.modal-tab {
+  padding:0.25rem 0.625rem; border-radius:6px; border:none;
+  background:transparent; color:var(--text-secondary);
+  cursor:pointer; font-size:0.6875rem; font-weight:600;
+  transition: all 0.15s;
+}
+.modal-tab.active { background:rgba(255,255,255,0.08); color:var(--text); }
+.modal-tab:hover:not(.active) { background:rgba(255,255,255,0.04); }
+
+/* ---- Analysis Logic Tab ---- */
+.tier-block { margin-bottom:0.75rem; }
+.tier-header {
+  display:flex; align-items:center; gap:0.5rem; margin-bottom:0.375rem;
+  cursor:pointer; user-select:none;
+}
+.tier-badge {
+  display:inline-flex; align-items:center; justify-content:center;
+  font-weight:800; font-size:0.6875rem; width:22px; height:22px;
+  border-radius:4px; font-family:'Geist Mono',monospace; flex-shrink:0;
+}
+.tier-badge-s { background: var(--tier-s-bg); color: var(--tier-s); box-shadow: 0 0 6px rgba(108,92,231,0.25); }
+.tier-badge-a { background: var(--tier-a-bg); color: var(--tier-a); }
+.tier-badge-b { background: var(--tier-b-bg); color: var(--tier-b); }
+.tier-badge-c { background: var(--tier-c-bg); color: var(--tier-c); }
+.tier-summary { font-size:0.75rem; color:var(--text); line-height:1.7; }
+.tier-detail {
+  margin-top:0.375rem; padding:0.5rem 0.625rem;
+  background:rgba(255,255,255,0.02); border-radius:8px;
+  font-size:0.6875rem; color:var(--text-secondary); display:none;
+}
+.tier-detail.open { display:block; }
+.tier-detail-row {
+  display:flex; align-items:center; gap:0.5rem;
+  padding:0.25rem 0; border-bottom:1px solid var(--border);
+}
+.tier-detail-row:last-child { border-bottom:none; }
+
+.risk-block {
+  margin-top:1rem; padding:0.625rem 0.75rem;
+  background:rgba(248,81,73,0.04); border-radius:8px;
+  border-left:3px solid var(--red);
+}
+.risk-block-title { font-size:0.6875rem; color:var(--red); font-weight:600; margin-bottom:0.375rem; }
+.risk-item { font-size:0.6875rem; color:var(--text-secondary); line-height:1.6; padding-left:0.5rem; }
+.risk-item::before { content:"\2022  "; color:var(--red); }
+
+/* ---- Indicator list ---- */
+.indicator-row {
+  display:flex; align-items:center; gap:0.5rem;
+  padding:0.375rem 0; border-bottom:1px solid var(--border);
+}
+.indicator-row:last-child { border-bottom:none; }
+.indicator-tier-badge {
+  font-weight:700; font-size:0.5625rem; min-width:18px; height:18px; text-align:center;
+  font-family:'Geist Mono',monospace; border-radius:3px; display:flex;
+  align-items:center; justify-content:center; flex-shrink:0;
+}
+.indicator-name { font-size:0.75rem; color:var(--text-secondary); min-width:6rem; }
+.indicator-bar-wrap { flex:1; height:4px; background:#21262d; border-radius:2px; overflow:hidden; }
+.indicator-bar { height:100%; border-radius:2px; transition: width 0.3s; }
+.indicator-score-text {
+  font-size:0.75rem; font-weight:700; font-family:'Geist Mono',monospace;
+  min-width:3.5rem; text-align:right;
+}
+
+/* ---- Big TP Bar (modal) ---- */
+.tp-bar-large .tp-bar { height:12px; border-radius:6px; }
+.tp-bar-large .tp-bar-label { font-size:0.6875rem; }
+.tp-bar-large .tp-bar-footer { font-size:0.75rem; gap:1.5rem; }
+
+.label-row { display:flex; flex-wrap:wrap; gap:0.25rem; margin-bottom:0.75rem; }
+
+/* Tier colors for indicator badges */
+.tier-ind-s { background: var(--tier-s-bg); color: var(--tier-s); }
+.tier-ind-a { background: var(--tier-a-bg); color: var(--tier-a); }
+.tier-ind-b { background: var(--tier-b-bg); color: var(--tier-b); }
+.tier-ind-c { background: var(--tier-c-bg); color: var(--tier-c); }
+</style>
+</head>
+<body>
+
+<h2>卡片视图</h2>
+<div class="section" id="card-area"></div>
+
+<h2>详情弹窗</h2>
+<div class="section" id="modal-area"></div>
+
+<script>
+// ===== Chinese label map =====
+const LABEL_CN = {
+  "struct+EMA":"市场结构", "EMA alignment":"EMA排列", "ADX":"ADX趋势",
+  "R:R":"R:R比率", "MTF consistency":"多周期一致性", "RSI extreme":"RSI极值",
+  "S/R quality":"S/R区域质量", "RSI slope":"RSI斜率", "MACD":"MACD",
+  "Distance to S/R":"距S/R距离", "Wick quality":"影线质量", "EMA bounce":"EMA回踩",
+  "Volume":"成交量", "Volatility":"波动率(ATR%)", "Correlation":"相关性",
+  "Funding rate":"资金费率", "BTC correlation":"BTC相关性", "Fear & Greed":"恐慌贪婪"
+};
+const CAT_CN = { S:"结构核心", A:"高价值辅助", B:"入场确认", C:"仓位调节" };
+const RISK_CN = { RANGING:"震荡市场", NO_DIRECTION:"无方向", POOR_RR:"盈亏比不佳",
+  MTF_CONFLICT:"多周期冲突", OVERCROWDED:"拥挤交易", CORR_RISK:"回调风险",
+  RANGE_4H:"4H震荡", EXTREME_VOL:"极端波动" };
+const EX_CN = { RR_INSUFFICIENT:"R:R不足", EXTREME_VOLATILITY:"极端波动",
+  EXTREME_FUNDING:"费率极端", EXTREME_ADX:"ADX极端", EXTREME_RSI:"RSI极端" };
+const TREND_CN = { shun_da_shun_xiao:"顺大顺小", shun_da_ni_xiao:"顺大逆小",
+  shun_xiao_ni_da:"顺小逆大", ni_da_ni_xiao:"逆大逆小" };
+const ENTRY_CN = { da_you_xiao_you:"大右小右", da_you_xiao_zuo:"大右小左",
+  da_zuo_xiao_you:"大左小右", da_zuo_xiao_zuo:"大左小左" };
+const ASSET_CN = { crypto:"加密货币", stock:"美股", stock_token:"币股" };
+const DIR_CN = { long:"做多", short:"做空" };
+
+// Simple translateCN for rationale text
+const TXT = [
+  ["1D:bearish","日线:空头"],["1D:bullish","日线:多头"],["4H:bearish","4H:空头"],["4H:bullish","4H:多头"],
+  ["bearish","空头"],["bullish","多头"],["steep","陡峭"],["wide","开阔"],["pos-ok","位置优"],
+  ["rec=","记录="],["ratio","比率"],["1H:","1H:"],["RSI","RSI"],
+  ["ADX=","ADX="],["EMA","EMA"],["Pin Bar","Pin Bar"],["S/R","S/R"],["ATR","ATR"],
+  ["accel","加速"],["none","无"],["div","背离"],
+];
+function translateCN(text) {
+  let t = text;
+  for (const [en,cn] of TXT) { t = t.split(en).join(cn); }
+  return t;
+}
+
+// ===== Mock Data (v10.1 API format) =====
+const pick = {
+  rank:1, symbol:"DOGE", asset_type:"crypto", price:0.1234,
+  score:112.6, direction:"short",
+  trade_type:{ trend_mode:"shun_da_shun_xiao", entry_mode:"da_you_xiao_you",
+    risk_grade:"SSS", position_pct:1.2, rr_multiplier:1.5 },
+  risk_tags:["RANGING"],
+  ex_tags:["EXTREME_ADX"],
+  trade_levels:{
+    entry_price:0.1234, stop_loss:0.1180, take_profit:0.1450,
+    partial_tp_enabled:true, partial_tp1:0.1279, partial_tp1_ratio:0.35,
+    partial_tp2:0.1400, move_stop_to_entry:true
+  },
+  invalidation: "硬止损价位为$0.1180，价格跌破此位立即离场",
+  bear_case: "ADX趋势强度不足，可能陷入震荡\nRSI未达极端区域，入场时机可更优\n恐慌贪婪指数偏低，市场情绪中性偏弱",
+  details: [
+    { name:"A1_structure", label:"struct+EMA", category:"S", score:11.5, max_score:12, rationale:"1D:bearish(c4,rec=3b) 结构方向明确" },
+    { name:"A2_ema", label:"EMA alignment", category:"S", score:9.5, max_score:10, rationale:"1D:bearish [steep,wide,pos-ok] 排列陡峭开阔" },
+    { name:"A3_adx", label:"ADX", category:"S", score:8.0, max_score:8, rationale:"ADX=50 DI方向明确，趋势力量强" },
+    { name:"C3_rr", label:"R:R", category:"S", score:6.0, max_score:7, rationale:"TP2盈亏比3.8:1，风险收益优秀" },
+    { name:"C1_sr", label:"S/R quality", category:"A", score:6.5, max_score:8, rationale:"2+测试1破，1d+4h对齐，区域可信度高" },
+    { name:"A4_mtf", label:"MTF consistency", category:"A", score:5.0, max_score:5, rationale:"1d+4h+1h全共振，三周期方向一致" },
+    { name:"B2_extreme", label:"RSI extreme", category:"A", score:3.0, max_score:7, rationale:"1H:72临近极值，无背离信号" },
+    { name:"B1_rsi_slope", label:"RSI slope", category:"B", score:6.5, max_score:8, rationale:"15m RSI加速下行，入场动量充足" },
+    { name:"B3_macd", label:"MACD", category:"B", score:4.5, max_score:6, rationale:"4H死叉确认，柱状图加速" },
+    { name:"C2_distance", label:"Distance to S/R", category:"B", score:4.0, max_score:5, rationale:"距阻力0.5倍ATR，位置优越" },
+    { name:"B5_wick", label:"Wick quality", category:"B", score:7.0, max_score:8, rationale:"15m双Pin Bar在阻力区，反转信号强" },
+    { name:"B6_ema", label:"EMA bounce", category:"B", score:4.0, max_score:8, rationale:"1H EMA21触碰1次反弹，均线有效" },
+    { name:"B4_volume", label:"Volume", category:"C", score:3.0, max_score:4, rationale:"量比1.3方向对齐，温和放量" },
+    { name:"D2_vol", label:"Volatility", category:"C", score:4.0, max_score:4, rationale:"ATR 3.5%，最优波动区间" },
+    { name:"D3_corr", label:"Correlation", category:"C", score:3.0, max_score:3, rationale:"相关性正常，独立走势适中" },
+    { name:"E1_funding", label:"Funding rate", category:"C", score:1.5, max_score:2, rationale:"费率0.003%，正常偏低" },
+    { name:"E2_btc", label:"BTC correlation", category:"C", score:2.0, max_score:2, rationale:"BTC跌2.1%与做空方向对齐" },
+    { name:"E3_fg", label:"Fear & Greed", category:"C", score:0.5, max_score:1, rationale:"恐慌指数32，轻度恐惧" }
+  ]
+};
+
+// ===== Helpers =====
+const fmt = n => n>=1 ? `$${n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}` : `$${n.toFixed(6)}`;
+
+// Score color: rarity-based gradient for 0-170 range
+function scoreGradient(s) {
+  if (s >= 90) return "linear-gradient(135deg, #ff0080, #ff8c00, #40e0d0)"; // SSS ~1%
+  if (s >= 75) return "#c9a84c"; // SS ~10%
+  if (s >= 60) return "#d4a017"; // S ~20%
+  if (s >= 40) return "var(--accent)"; // A
+  if (s >= 20) return "var(--amber)";  // B
+  return "var(--text-muted)";           // C
+}
+
+// ===== Render TP Bar =====
+function renderTPBar(tl, tp1r, tp2r, tp3r, rr, large) {
+  const cls = large ? "tp-bar-large" : "";
+  let h = `<div class="tp-bar-wrap ${cls}">`;
+  h += `<div class="tp-bar">`;
+  h += `<div class="tp-seg-tp1" style="width:${tp1r*100}%"></div>`;
+  if (tp2r > 0) h += `<div class="tp-seg-tp2" style="width:${tp2r*100}%"></div>`;
+  h += `<div class="tp-seg-tp3" style="width:${tp3r*100}%"></div>`;
+  h += `</div>`;
+  h += `<div class="tp-bar-labels">`;
+  h += `<span class="tp-bar-label">TP1 ${(tp1r*100).toFixed(0)}% ${fmt(tl.partial_tp1)}</span>`;
+  if (tp2r > 0 && tl.partial_tp2) h += `<span class="tp-bar-label">TP2 ${(tp2r*100).toFixed(0)}% ${fmt(tl.partial_tp2)}</span>`;
+  h += `<span class="tp-bar-label">TP3 ${(tp3r*100).toFixed(0)}% ${fmt(tl.take_profit)}</span>`;
+  h += `</div>`;
+  h += `<div class="tp-bar-footer">`;
+  h += `<span>盈亏比 <span class="rr">${rr}:1</span></span>`;
+  if (tl.move_stop_to_entry) h += `<span class="move-sl">TP1后止损移至成本价</span>`;
+  h += `</div></div>`;
+  return h;
+}
+
+// ===== Render Card =====
+function renderCard() {
+  const tl = pick.trade_levels;
+  const tp1r = tl.partial_tp1_ratio || 0.35;
+  const tp3r = 0.15;
+  const tp2r = Math.max(0, 1 - tp1r - tp3r);
+  const rr = tl ? (Math.abs((tl.partial_tp2||tl.take_profit) - tl.entry_price) / Math.abs(tl.entry_price - tl.stop_loss)).toFixed(1) : "--";
+  const grade = pick.trade_type?.risk_grade || "B";
+  const hasEX = pick.ex_tags && pick.ex_tags.length > 0;
+  const hasRisk = pick.risk_tags && pick.risk_tags.length > 0;
+
+  let h = `<div class="card" style="cursor:pointer" onclick="scrollToModal()">`;
+  h += `<div class="pick-compact">`;
+  h += `<span class="pick-rank" style="color:var(--amber)">#${pick.rank}</span>`;
+  h += `<div style="min-width:0">`;
+  h += `<div style="display:flex;align-items:center;gap:0.375rem;flex-wrap:wrap">`;
+  h += `<span class="pick-symbol">${pick.symbol}</span>`;
+  h += `<span class="grade-badge grade-${grade}">${grade}</span>`;
+  if (hasEX) h += `<span class="ex-badge">EX</span>`;
+  // risk_tags as yellow/orange secondary warnings (collapsed on card, just count)
+  if (hasRisk) {
+    h += `<span class="tag tag-risk">${pick.risk_tags.length}个风险</span>`;
+  }
+  h += `</div>`;
+  h += `<div class="pick-meta">${ASSET_CN[pick.asset_type]||pick.asset_type} · ${DIR_CN[pick.direction]||pick.direction} · ${TREND_CN[pick.trade_type?.trend_mode]||""}</div>`;
+  h += `</div>`;
+  h += `<div class="pick-score"><div class="pick-score-val" style="background:${scoreGradient(pick.score)};-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">${pick.score.toFixed(0)}</div><div class="pick-score-label">评分</div></div>`;
+  h += `</div>`;
+  if (tl) h += renderTPBar(tl, tp1r, tp2r, tp3r, rr, false);
+  h += `</div>`;
+  return h;
+}
+
+// ===== Render Modal =====
+function renderModal() {
+  const tl = pick.trade_levels;
+  const tp1r = tl.partial_tp1_ratio || 0.35;
+  const tp3r = 0.15;
+  const tp2r = Math.max(0, 1 - tp1r - tp3r);
+  const rr = tl ? (Math.abs((tl.partial_tp2||tl.take_profit) - tl.entry_price) / Math.abs(tl.entry_price - tl.stop_loss)).toFixed(1) : "--";
+  const grade = pick.trade_type?.risk_grade || "B";
+
+  let h = `<div class="modal-overlay" id="modal">`;
+  // Header
+  h += `<div class="modal-header">`;
+  h += `<span class="grade-badge grade-${grade}">${grade}</span>`;
+  if (pick.ex_tags && pick.ex_tags.length) {
+    pick.ex_tags.forEach(t => { h += `<span class="tag tag-ex">${EX_CN[t]||t}</span>`; });
+  }
+  h += `<span style="font-size:1.125rem;font-weight:700">${pick.symbol}</span>`;
+  h += `<span class="tag" style="background:rgba(248,81,73,0.1);color:var(--red);font-size:0.625rem">${DIR_CN[pick.direction]||pick.direction}</span>`;
+  h += `<span style="font-size:0.625rem;color:var(--text-muted)">${TREND_CN[pick.trade_type?.trend_mode]||""} · ${ENTRY_CN[pick.trade_type?.entry_mode]||""}</span>`;
+  h += `</div>`;
+
+  // Risk tags (yellow/orange, collapsible secondary)
+  if (pick.risk_tags && pick.risk_tags.length) {
+    h += `<div class="label-row" id="risk-tags-row" style="cursor:pointer" onclick="toggleRiskTags()">`;
+    h += `<span class="tag tag-risk" style="font-size:0.625rem">⚠ 风险提示 (${pick.risk_tags.length})</span>`;
+    h += `<span id="risk-detail" style="display:none;flex-wrap:wrap;gap:0.25rem">`;
+    pick.risk_tags.forEach(t => { h += `<span class="tag tag-risk">${RISK_CN[t]||t}</span>`; });
+    h += `</span>`;
+    h += `</div>`;
+  }
+
+  // Tabs
+  h += `<div class="modal-tabs">`;
+  h += `<button class="modal-tab active" data-tab="plan">交易计划</button>`;
+  h += `<button class="modal-tab" data-tab="logic">分析逻辑</button>`;
+  h += `<button class="modal-tab" data-tab="indicators">评分明细</button>`;
+  h += `</div>`;
+
+  h += `<div id="tab-plan">${renderTradePlanTab(tl, tp1r, tp2r, tp3r, rr)}</div>`;
+  h += `<div id="tab-logic" style="display:none">${renderLogicTab()}</div>`;
+  h += `<div id="tab-indicators" style="display:none">${renderIndicatorsTab()}</div>`;
+
+  h += `</div>`;
+  return h;
+}
+
+function renderTradePlanTab(tl, tp1r, tp2r, tp3r, rr) {
+  let h = renderTPBar(tl, tp1r, tp2r, tp3r, rr, true);
+  if (pick.invalidation) {
+    h += `<div style="margin-top:0.75rem;padding:0.5rem 0.625rem;background:rgba(248,81,73,0.04);border-radius:8px;border-left:3px solid var(--red)">`;
+    h += `<div style="font-size:0.625rem;color:var(--red);font-weight:600;margin-bottom:0.25rem">失效条件</div>`;
+    h += `<div style="font-size:0.6875rem;color:var(--text-secondary);line-height:1.5">${pick.invalidation}</div>`;
+    h += `</div>`;
+  }
+  if (pick.trade_type?.position_pct > 0) {
+    h += `<div style="margin-top:0.5rem;font-size:0.6875rem;color:var(--text-secondary)">建议仓位: <strong style="color:var(--accent);font-family:'Geist Mono',monospace">${pick.trade_type.position_pct}%</strong></div>`;
+  }
+  return h;
+}
+
+function renderLogicTab() {
+  // Group by category from backend
+  const groups = {};
+  pick.details.forEach(d => {
+    const cat = d.category;
+    if (!groups[cat]) groups[cat] = [];
+    groups[cat].push(d);
+  });
+
+  const order = ["S","A","B","C"];
+  let h = "";
+
+  order.forEach(cat => {
+    const details = groups[cat];
+    if (!details || !details.length) return;
+
+    const labels = details.map(d => LABEL_CN[d.label]||d.label).join("、");
+    const summary = details.map(d => translateCN(d.rationale)).filter(Boolean).join("。");
+
+    h += `<div class="tier-block">`;
+    h += `<div class="tier-header" data-tier="${cat}">`;
+    h += `<span class="tier-badge tier-badge-${cat.toLowerCase()}">${cat}</span>`;
+    h += `<span style="font-size:0.6875rem;color:var(--text-muted);font-weight:550">${CAT_CN[cat]}</span>`;
+    h += `<span style="font-size:0.625rem;color:var(--text-muted)">— ${labels}</span>`;
+    h += `</div>`;
+    h += `<div class="tier-summary">${summary}</div>`;
+    h += `<div class="tier-detail" id="tier-detail-${cat}">`;
+    details.forEach(d => {
+      const pct = Math.round(d.score / d.max_score * 100);
+      h += `<div class="tier-detail-row">`;
+      h += `<span style="font-family:'Geist Mono',monospace;font-size:0.625rem;font-weight:700;min-width:3.5rem;color:${pct>=80?'var(--accent)':pct>=50?'var(--amber)':'var(--text-muted)'}">${d.score}/${d.max_score} (${pct}%)</span>`;
+      h += `<span style="font-size:0.6875rem;flex:1">${LABEL_CN[d.label]||d.label}</span>`;
+      h += `</div>`;
+    });
+    h += `</div>`;
+    h += `</div>`;
+  });
+
+  // Risk block
+  if (pick.bear_case) {
+    const risks = pick.bear_case.split("\n").filter(l => l.trim());
+    h += `<div class="risk-block">`;
+    h += `<div class="risk-block-title">反向论证 — 以下情况可能导致交易失败</div>`;
+    risks.forEach(r => { h += `<div class="risk-item">${r.trim()}</div>`; });
+    h += `</div>`;
+  }
+
+  return h;
+}
+
+function renderIndicatorsTab() {
+  // Sort by completion ratio (score/max_score) descending
+  const sorted = [...pick.details].sort((a,b) => {
+    const ra = a.score / a.max_score;
+    const rb = b.score / b.max_score;
+    if (rb !== ra) return rb - ra;
+    return b.score - a.score;
+  });
+
+  let h = "";
+  sorted.forEach(d => {
+    const cat = d.category;
+    const pct = Math.min(100, d.score / d.max_score * 100);
+    const barColor = pct >= 80 ? "var(--accent)" : pct >= 50 ? "var(--amber)" : "var(--text-muted)";
+    h += `<div class="indicator-row">`;
+    h += `<span class="indicator-tier-badge tier-ind-${cat.toLowerCase()}">${cat}</span>`;
+    h += `<span class="indicator-name">${LABEL_CN[d.label]||d.label}</span>`;
+    h += `<div class="indicator-bar-wrap"><div class="indicator-bar" style="width:${pct}%;background:${barColor}"></div></div>`;
+    h += `<span class="indicator-score-text" style="color:${barColor}">${d.score}/${d.max_score}</span>`;
+    h += `</div>`;
+  });
+  return h;
+}
+
+// ===== Render =====
+document.getElementById("card-area").innerHTML = renderCard();
+document.getElementById("modal-area").innerHTML = renderModal();
+
+// Tab switching
+document.querySelectorAll(".modal-tab").forEach(btn => {
+  btn.addEventListener("click", function() {
+    document.querySelectorAll(".modal-tab").forEach(b => b.classList.remove("active"));
+    this.classList.add("active");
+    ["plan","logic","indicators"].forEach(t => {
+      document.getElementById("tab-"+t).style.display = t===this.dataset.tab?"block":"none";
+    });
+  });
+});
+
+// Tier detail toggle
+document.querySelectorAll(".tier-header").forEach(header => {
+  header.addEventListener("click", function() {
+    const t = this.dataset.tier;
+    const detail = document.getElementById("tier-detail-"+t);
+    if (detail) detail.classList.toggle("open");
+  });
+});
+
+// Risk tags toggle
+function toggleRiskTags() {
+  const detail = document.getElementById("risk-detail");
+  detail.style.display = detail.style.display === "none" ? "flex" : "none";
+}
+
+// Scroll to modal
+function scrollToModal() {
+  document.getElementById("modal").scrollIntoView({behavior:"smooth"});
+}
+</script>
+</body>
+</html>

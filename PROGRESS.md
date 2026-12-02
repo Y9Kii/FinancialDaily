@@ -1,6 +1,6 @@
 # Financial Daily -- Project Progress
 
-> v10.2 | 2026-07-29 | Budget-based tier scoring (S=80,A=40,B=30,C=20) + Chinese rationales + grade calibration
+> v10.3 | 2026-08-04 | Budget-based tier scoring (S=80,A=40,B=30,C=20) + Chinese rationales + grade calibration
 
 ---
 
@@ -135,6 +135,27 @@ Open:     http://localhost:5173
 - [x] **TypeScript**: zero compilation errors
 ### v10.2: Budget-Based Scoring + RR Fix (completed)
 
+### v10.3: Speed + Scoring Overhaul (completed 2026-08-04)
+
+#### Speed Optimization
+- [x] **Parallel scoring**: ThreadPoolExecutor(5) in run_screening, scoring 59s -> 37s
+- [x] **Pre-fetch cache warming**: prefetch.py runs at 20:00 + system startup
+- [x] **Scheduled tasks**: FinancialDaily-Prefetch at 20:00, FinancialDaily-Startup at login
+- [x] **Startup script**: start_daily.bat auto-installs deps + starts servers
+
+#### Scoring Engine v10.3
+- [x] **Weight-based scoring**: Sx2.5, Ax2.0, Bx1.0, Cx0.5 (replaced budget-based)
+- [x] **Unified market state**: detect_market_state() 5-dimension diagnosis (direction+trend+volatility+limit+confidence)
+- [x] **Direction detection**: detect_direction() 3-signal voting (breakout+trend+structure), NO_DIRECTION 33% -> 0%
+- [x] **Multi-TF market state**: 5 timeframes (1D/4H/1H/15M/5M), 1D priority x0.7 on conflict
+- [x] **Adaptive RSI thresholds**: 5-tier per volatility regime, based on 104-sample OKX backtest
+- [x] **Trade type simplification**: direct market_state.direction comparison, no redundant structure/EMA calls
+- [x] **Tier adjustments**: B6 EMA bounce B->A, B4 Volume C->B, B2 RSI extreme A->B, B3 MACD B->C
+- [x] **Grade thresholds**: SSS>=117, SS>=113, S>=106, A>=90, B>=60, C<60 (47-symbol distribution)
+- [x] **New functions**: detect_market_state(), detect_direction(), atr_percentile(), rsi_thresholds()
+- [x] **Backtest verified**: 47 symbols, NO_DIRECTION=0, score range 47-117
+
+
 ### v10.2: Budget-Based Scoring + RR Fix + Grade Calibration + Chinese Rationales (completed 2026-07-29)
 - [x] **Budget-based scoring**: replaced tier weight multipliers with fixed budget allocation (S=80, A=40, B=30, C=20, total=170)
 - [x] **Per-indicator budget**: 18 indicators each get fixed point cap = tier_budget x priority_pct
@@ -148,11 +169,12 @@ Open:     http://localhost:5173
 - [x] **Frontend UI v10.1**: PickCard EX badge, TPBar 3-segment, DetailModal 3 tabs, IndicatorRow tier colors, score gradient 0-170
 - [x] **Frontend API doc**: docs/scoring-v10-frontend-api.md for frontend team
 
-### Pending: Architecture Split
-- [ ] Split screener.py into scoring/ module (trend, momentum, position, sl_tp, rr_gate, orchestrator)
-- [ ] Multi-window Codex development setup
-- [ ] Direction detection repair for major coins
-- [ ] Symbol pool cleanup
+### Pending (v10.3 backlog)
+- [ ] Ranging market scoring weights (mean reversion strategy)
+- [ ] Adaptive entry timing (RSI/EMA thresholds follow volatility)
+- [ ] Adaptive SL/TP (P1+ATR hybrid, TP ratio dynamic)
+- [ ] Symbol pool cleanup (stablecoins, leveraged tokens)
+- [ ] Home module backend implementation
 
 
 ### v8.3: Structural Stop-Loss (P1 nearest effective level)
@@ -255,6 +277,10 @@ docs/
 | **v8.1** | **TP/SL/RR** | **Hard RR gate + 3-segment structural TP + symmetric pairing** |
 | **v8.2** | **Multi-source** | **OKX primary + CoinGecko fallback + graceful degradation** |
 | **v8.3** | **Structural stop** | **Nearest LH/HL level, P1 mandatory, no fallback** |
+| **v10.0** | **Tier-weighted** | **S/A/B/C budget scoring (170pts), EX soft gates** |
+| **v10.1** | **News + Frontend** | **AI pipeline, TTL cache, TPBar, DetailModal** |
+| **v10.2** | **Budget scoring** | **Per-indicator budget, RR fix, Chinese rationales** |
+| **v10.3** | **Speed** | **Parallel scoring, pre-fetch cache, startup script** |
 | **v10.1** | **News optimization** | **AI pipeline + TTL cache + 4.5x speedup** |
 
 ---

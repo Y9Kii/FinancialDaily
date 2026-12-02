@@ -1,13 +1,13 @@
 # Financial Daily -- Domain Glossary
 
-> v8.3 | Last updated: 2026-07-28
+> v10.3 | Last updated: 2026-08-04
 > Cross-reference: docs/architecture/0_PROJECT_ARCHITECTURE.md
 
 ---
 
 ## Core Concepts
 
-### Market Structure (市场结构)
+### Market Structure (å¸åºç»æ)
 The sequence of swing highs (SH) and swing lows (SL) on a price chart. Detected via local extrema within +/- 5 bars.
 
 - **Bullish structure**: >=2 consecutive Higher High (HH) + Higher Low (HL) pairs, dominant ratio >=60%
@@ -15,7 +15,7 @@ The sequence of swing highs (SH) and swing lows (SL) on a price chart. Detected 
 - **Neutral**: insufficient pairs, mixed signals, or ratio <60%
 - **Single pair is NOT sufficient** to confirm trend direction. This is a v7.2 correction from the v6.2 logic that accepted any HH+HL as bullish.
 
-### Market Regime (市场区间)
+### Market Regime (å¸åºåºé´)
 Each timeframe independently classified into one of three regimes:
 
 | Regime | EMA | ADX | Price Action | Strategy |
@@ -26,7 +26,7 @@ Each timeframe independently classified into one of three regimes:
 
 A 4H ranging market may contain a 15M trending move. Regime is per-timeframe, not per-symbol.
 
-### EMA Alignment (均线排列)
+### EMA Alignment (åçº¿æå)
 21/55/100/200-period exponential moving averages.
 
 - **Bullish**: 21 > 55 > 100 > 200 (all four in order)
@@ -35,7 +35,7 @@ A 4H ranging market may contain a 15M trending move. Regime is per-timeframe, no
 - **Warmup**: EMA200 needs 400-500 bars to converge to reliable value. v7.2 fetches 1095 daily bars to ensure this.
 - Timeframe weights: 1D x1.5, 4H x1.2, 1H x1.0 (v7.1 MTF system)
 
-### Multi-Timeframe System (多周期体系)
+### Multi-Timeframe System (å¤å¨æä½ç³»)
 NOT a holding-period system. It layers favorable conditions to increase entry win rate:
 
 | Cycle | Timeframe | Role |
@@ -73,24 +73,24 @@ v7.2: Net R:R after trading costs deducted.
 - Each trade type has a minimum R:R requirement (1.5:1 for SSS, up to 5.0:1 for B)
 - R:R below trade type minimum => -10 penalty + POOR_RR tag (v7.2: strengthened from score-only to hard penalty)
 
-### Trade Type (交易类型)
+### Trade Type (äº¤æç±»å)
 16 combinations from Trend Alignment (4) x Entry Mode (4):
 
 **Trend Alignment**:
-- 顺大顺小 (Follow big + follow small): safest
-- 顺大逆小 (Follow big + counter small): best R:R (buying dips in uptrend)
-- 顺小逆大 (Counter big + follow small): high risk, requires higher R:R
-- 逆大逆小 (Counter both): excluded
+- é¡ºå¤§é¡ºå° (Follow big + follow small): safest
+- é¡ºå¤§éå° (Follow big + counter small): best R:R (buying dips in uptrend)
+- é¡ºå°éå¤§ (Counter big + follow small): high risk, requires higher R:R
+- éå¤§éå° (Counter both): excluded
 
 **Entry Mode**:
-- 大右小右: all confirmed, safest entry
-- 大右小左: big confirmed, small anticipatory
-- 大左小右: big anticipatory, small confirmed (highest R:R potential)
-- 大左小左: all anticipatory, highest risk
+- å¤§å³å°å³: all confirmed, safest entry
+- å¤§å³å°å·¦: big confirmed, small anticipatory
+- å¤§å·¦å°å³: big anticipatory, small confirmed (highest R:R potential)
+- å¤§å·¦å°å·¦: all anticipatory, highest risk
 
 Each cell in the 4x4 matrix maps to: risk grade (SSS/SS/S/A/B), position %, R:R multiplier, entry coefficient.
 
-### Soft Gates (软门槛)
+### Soft Gates (è½¯é¨æ§)
 v7.2: No hard exclusion. Risk tags + score penalties instead.
 
 | Tag | Trigger | Effect |
@@ -101,7 +101,7 @@ v7.2: No hard exclusion. Risk tags + score penalties instead.
 | CORR_RISK | 8+ same-direction picks | Position -40% |
 | LONG_BIAS | 80%+ longs in picks | Warning only |
 
-### Position Sizing (仓位)
+### Position Sizing (ä»ä½)
 Multi-factor: base_position x volatility_scalar x correlation_discount.
 
 - Base: from 16-type table (0.3% to 2.0%)
@@ -110,7 +110,7 @@ Multi-factor: base_position x volatility_scalar x correlation_discount.
 - Ranging discount: x0.4 when 2+ TFs ranging
 - Single-position cap: 20% NAV
 
-### Divergence (背离)
+### Divergence (èç¦»)
 Price vs RSI over 50-bar lookback. Bullish divergence (price LL, RSI HL) for longs. Bearish divergence (price HH, RSI LH) for shorts. v7.2: merged into MACD indicator B3.
 
 ### Volatility (ATR%)
@@ -123,7 +123,7 @@ ATR(14) / price on 1D.
 | 5-7% | 1/4 | High |
 | >7% | 0/4 | Extreme (triggers EXTREME_VOL) |
 
-### Funding Rate (资金费率)
+### Funding Rate (èµéè´¹ç)
 8-hour perpetual swap funding. v7.2: fetched live from Binance futures API. Normal: +/-0.05%. Extreme >0.1% scores 0 and triggers OVERCROWDED warning.
 
 ---
@@ -173,6 +173,51 @@ Stop is placed at the closest swing point that has been respected by the market:
 ### Rationale
 A structural stop must invalidate the trade thesis. The nearest respected level is the first point where the market proved the trend. Deeper levels from previous cycles are not the current trade's invalidation point.
 
+
+## Tier-Weighted Scoring (v10.0)
+
+### S/A/B/C Priority Tiers
+Replaced flat category weights with priority tiers:
+- S-tier (x2.0): Must-have indicators (trend structure, R:R)
+- A-tier (x1.5): Important indicators (ADX, RSI extreme, volume)
+- B-tier (x1.0): Enhancing indicators (RSI slope, MACD, wicks, EMA bounce)
+- C-tier (x0.5): Context indicators (funding, BTC correlation, sentiment)
+
+### EX Hard Gates
+Soft warnings replacing hard elimination. Five conditions:
+POOR_RR, EXTREME_VOL, EXTREME_ADX, OVERCROWDED, EXTREME_RSI.
+Flagged but still scored.
+
+### New Indicators (v10.0)
+- B5 Wick Quality: Pin bar detection at S/R zones
+- B6 EMA Bounce: Multi-EMA touch confirmation
+
+## News Pipeline (v10.1)
+
+### Optimized Flow
+fetch RSS (10 sources) -> classify by keyword -> rank by impact -> translate top N only
+
+### AI Translation
+Zhipu GLM-4-Flash batch translation, Google Translate fallback.
+TTL cache (5min) with force bypass.
+
+## Weight-Based Scoring (v10.3)
+
+### Tier Weights
+Sx2.5, Ax2.0, Bx1.0, Cx0.5. Replaced budget-based allocation.
+Formula: total = sum(indicator_raw_score x trend_market_tier_weight)
+
+### Market State Detection
+detect_market_state(df): 5-dimension unified diagnosis.
+detect_direction(df): 3-signal voting (breakout+trend+structure).
+NO_DIRECTION reduced from 33% to 0%.
+
+### Adaptive RSI
+5-tier thresholds per volatility regime, based on 104-sample backtest.
+
+### Grade Thresholds
+SSS>=117, SS>=113, S>=106, A>=90, B>=60, C<60
+
 ## Multi-Source Data (v8.2)
 
 Priority: OKX > Binance > CoinGecko > cached OHLCV. OKX primary for equal speed/accuracy and China reliability.
@@ -208,12 +253,12 @@ score_symbol() -> Scorecard
 | B4 | Volume | Momentum | 4 | Major coins only |
 | C1 | S/R Quality | Position | 8 | 1D |
 | C2 | Distance to S/R | Position | 5 | 1D |
-| C3 | R:R (net of cost) | Position | 7 | — |
+| C3 | R:R (net of cost) | Position | 7 | â |
 | D1 | Stop Validity | Risk | 8 | 4H |
 | D2 | Volatility (ATR) | Risk | 4 | 1D |
 | D3 | Correlation | Risk | 3 | Portfolio |
 | E1 | Funding Rate | Context | 2 | Live API |
-| E2 | BTC Correlation | Context | 2 | — |
+| E2 | BTC Correlation | Context | 2 | â |
 | E3 | Fear & Greed | Context | 1 | BTC proxy |
 
 ---

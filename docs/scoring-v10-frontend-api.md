@@ -1,6 +1,7 @@
 # 评分系统 v10.1 — 前端数据接口文档
 
 > 给前端总管 | 2026-07-29 | 预算制 S/A/B/C/EX 五级体系
+> **前端已适配完成 (2026-07-29)** | 兼容层: resolveIndicatorMeta() 兜底 category/max_score
 
 ---
 

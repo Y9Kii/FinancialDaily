@@ -1,10 +1,10 @@
-"""APScheduler daily task: refresh data at 08:00 CST."""
+﻿"""APScheduler daily task: refresh data at 08:00 CST."""
 from datetime import datetime
 from apscheduler.schedulers.background import BackgroundScheduler
 from .config import load_config
 from .fetcher.crypto import fetch_all_data as fc, fetch_current_prices
 from .fetcher.stocks import fetch_all_data as fs
-from .fetcher.news import fetch_all_news
+from .modules.news import fetch_all_news
 from .analysis.screener import run_full_screening
 from .cache.store import save_report, save_chart_data
 from .analysis.indicators import calc_ema, calc_rsi

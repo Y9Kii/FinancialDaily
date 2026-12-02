@@ -7,7 +7,7 @@ from pathlib import Path
 BYBIT_BASE = "https://api.bybit.com/v5"
 
 
-STOCK_CACHE_DIR = Path(r"C:/Users/14117/FinancialDaily/cache/ohlcv_stocks")
+STOCK_CACHE_DIR = Path(__file__).resolve().parents[2] / "cache" / "ohlcv_stocks"
 STOCK_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 def _stock_key(symbol, timeframe):

@@ -1,16 +1,12 @@
 """Main scoring orchestrator: score_symbol() and run_screening()."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from backend.modules.opportunities.scoring.shared import Scorecard, TradeLevels, TradeTypeInfo, IndicatorDetail, TIER, TREND_WEIGHTS, INDICATOR_BUDGET, EX_CONDITIONS, _detail, _compute_final_grade, _detect_trade_type
-from backend.modules.opportunities.scoring.trend import _score_trend_structure, _score_trend_ema, _score_trend_adx, _score_trend_mtf_consistency
-from backend.modules.opportunities.scoring.momentum import _score_momentum_rsi, _score_momentum_extreme, _score_momentum_macd, _score_momentum_volume
-from backend.modules.opportunities.scoring.position import _score_position_sr, _score_position_distance, _score_position_rr_v81
-from backend.modules.opportunities.scoring.risk import _score_risk_volatility, _score_risk_correlation
+from backend.modules.opportunities.scoring.shared import Scorecard, TradeLevels, TradeTypeInfo, IndicatorDetail, TIER, TREND_WEIGHTS, TREND_TIER, RANGE_TIER, INDICATOR_BUDGET, EX_CONDITIONS, _detail, _compute_final_grade, _detect_trade_type
 from backend.modules.opportunities.scoring.context import _score_context_funding, _score_context_btc, _score_context_fear_greed
 from backend.modules.opportunities.scoring.narratives import _generate_trade_logic, _generate_bear_case, _generate_invalidation
 from backend.modules.opportunities.scoring.sl_tp import _detect_effective_ema, _ema_alignment_score, _structure_sequence_score
-from backend.modules.opportunities.scoring.wick_quality import score_wick_quality
-from backend.modules.opportunities.scoring.ema_bounce import score_ema_bounce
+from backend.modules.opportunities.scoring.trend_score import score_indicators as score_trend_indicators
+from backend.modules.opportunities.scoring.range_score import score_indicators as score_range_indicators
 from backend.modules.opportunities.indicators import (
     detect_market_state, detect_swing_points, calc_atr, calc_adx, calc_ema, calc_rsi,
     check_market_structure, check_ema_alignment,
@@ -352,78 +348,22 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     c.trade_levels = tl
 
     # === SCORE ALL INDICATORS (tier-weighted) ===
-    c.total = 0.0
-    # Trend market tier mapping (B6->A, B4->B, B2->B, B3->C)
-    trend_tier = {
-        "A1_structure": "S", "A2_ema": "S", "A3_adx": "S", "C3_rr": "S",
-        "C1_sr": "A", "A4_mtf": "A", "B6_ema": "A",
-        "C2_distance": "B", "B1_rsi_slope": "B", "B5_wick": "B", "B4_volume": "B", "B2_extreme": "B",
-        "D2_vol": "C", "B3_macd": "C", "D3_corr": "C", "E1_funding": "C", "E2_btc": "C", "E3_fg": "C",
-    }
+    quadrant_1d = env_1d.get("quadrant", "")
+    is_range = "range" in quadrant_1d
+    market_type = "range" if is_range else "trend"
+    tier_map = RANGE_TIER if is_range else TREND_TIER
+    c.market_type = market_type
 
-    # S-tier (x2.5)
-    s_a1, r_a1 = _score_trend_structure(df_1d, df_4h)
-    c.details.append(_detail("A1_structure", "struct+EMA", "S", s_a1, 12, r_a1))
-    c.total += s_a1 * TREND_WEIGHTS[trend_tier["A1_structure"]]
+    if is_range:
+        c = score_range_indicators(c, ohlcv_data, direction, df_1d, df_4h, tl, sr_result, atr_pct, btc_change, fg, tier_map)
+    else:
+        c = score_trend_indicators(c, ohlcv_data, direction, df_1d, df_4h, tl, sr_result, atr_pct, btc_change, fg, tier_map)
 
-    s_a2, r_a2 = _score_trend_ema(df_1d, df_4h)
-    c.details.append(_detail("A2_ema", "EMA alignment", "S", s_a2, 10, r_a2))
-    c.total += s_a2 * TREND_WEIGHTS[trend_tier["A2_ema"]]
+    raw_adx = 0
+    if df_1d is not None and len(df_1d) >= 30:
+        raw_adx = float(calc_adx(df_1d).iloc[-1])
 
-    s_a3, r_a3 = _score_trend_adx(df_1d)
-    c.details.append(_detail("A3_adx", "ADX", "S", s_a3, 8, r_a3))
-    c.total += s_a3 * TREND_WEIGHTS[trend_tier["A3_adx"]]
-
-    s_c3, r_c3 = _score_position_rr_v81(tl.rr_tp2)
-    c.details.append(_detail("C3_rr", "R:R", "S", s_c3, 7, r_c3))
-    c.total += s_c3 * TREND_WEIGHTS[trend_tier["C3_rr"]]
-
-    # A-tier (x2.0)
-    s_a4, r_a4 = _score_trend_mtf_consistency(ohlcv_data, direction)
-    c.details.append(_detail("A4_mtf", "MTF consistency", "A", s_a4, 5, r_a4))
-    c.total += s_a4 * TREND_WEIGHTS[trend_tier["A4_mtf"]]
-
-    s_b2, r_b2 = _score_momentum_extreme(ohlcv_data, direction)
-    c.details.append(_detail("B2_extreme", "RSI extreme", "B", s_b2, 7, r_b2))
-    c.total += s_b2 * TREND_WEIGHTS[trend_tier["B2_extreme"]]
-
-    s_c1, r_c1 = _score_position_sr(sr_result, c.price, direction)
-    c.details.append(_detail("C1_sr", "S/R quality", "A", s_c1, 8, r_c1))
-    c.total += s_c1 * TREND_WEIGHTS[trend_tier["C1_sr"]]
-
-    # B-tier (x1.0)
-    s_b1, r_b1 = _score_momentum_rsi(ohlcv_data, direction)
-    c.details.append(_detail("B1_rsi_slope", "RSI slope", "B", s_b1, 8, r_b1))
-    c.total += s_b1 * TREND_WEIGHTS[trend_tier["B1_rsi_slope"]]
-
-    s_b3, r_b3 = _score_momentum_macd(ohlcv_data, direction)
-    c.details.append(_detail("B3_macd", "MACD", "C", s_b3, 6, r_b3))
-    c.total += s_b3 * TREND_WEIGHTS[trend_tier["B3_macd"]]
-
-    s_c2, r_c2 = _score_position_distance(sr_result, c.price, direction)
-    c.details.append(_detail("C2_distance", "Distance to S/R", "B", s_c2, 5, r_c2))
-    c.total += s_c2 * TREND_WEIGHTS[trend_tier["C2_distance"]]
-
-    s_wick, r_wick = score_wick_quality(ohlcv_data, direction, sr_result)
-    c.details.append(_detail("B5_wick", "Wick quality", "B", s_wick, 8, r_wick))
-    c.total += s_wick * TREND_WEIGHTS[trend_tier["B5_wick"]]
-
-    s_ema_b, r_ema_b = score_ema_bounce(ohlcv_data, direction, tl.entry_price)
-    c.details.append(_detail("B6_ema", "EMA bounce", "A", s_ema_b, 8, r_ema_b))
-    c.total += s_ema_b * TREND_WEIGHTS[trend_tier["B6_ema"]]
-
-    # C-tier (x0.5)
-    s_b4, r_b4 = _score_momentum_volume(df_1d, symbol, direction)
-    c.details.append(_detail("B4_volume", "Volume", "B", s_b4, 4, r_b4))
-    c.total += s_b4 * TREND_WEIGHTS[trend_tier["B4_volume"]]
-
-    s_d2, r_d2 = _score_risk_volatility(atr_pct)
-    c.details.append(_detail("D2_vol", "Volatility", "C", s_d2, 4, r_d2))
-    c.total += s_d2 * TREND_WEIGHTS[trend_tier["D2_vol"]]
-
-    c.details.append(_detail("D3_corr", "Correlation", "C", 3, 3, "正常(简化评估)"))
-    c.total += 3 * TREND_WEIGHTS[trend_tier["D3_corr"]]
-
+    # Fetch funding rate for EX gate
     funding_rate = None
     if c.asset_type == "crypto":
         try:
@@ -434,26 +374,6 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
             funding_rate = float(data.get("lastFundingRate", 0))
         except:
             pass
-    s_e1, r_e1 = _score_context_funding(funding_rate)
-    c.details.append(_detail("E1_funding", "Funding rate", "C", s_e1, 2, r_e1))
-    c.total += s_e1 * TREND_WEIGHTS[trend_tier["E1_funding"]]
-
-    s_e2, r_e2 = _score_context_btc(btc_change, direction)
-    c.details.append(_detail("E2_btc", "BTC correlation", "C", s_e2, 2, r_e2))
-    c.total += s_e2 * TREND_WEIGHTS[trend_tier["E2_btc"]]
-
-    s_e3, r_e3 = _score_context_fear_greed(fg)
-    c.details.append(_detail("E3_fg", "Fear & Greed", "C", s_e3, 1, r_e3))
-    c.total += s_e3 * TREND_WEIGHTS[trend_tier["E3_fg"]]
-
-
-    c.total = round(c.total, 1)
-
-    c.total = round(c.total, 1)
-
-    raw_adx = 0
-    if df_1d is not None and len(df_1d) >= 30:
-        raw_adx = float(calc_adx(df_1d).iloc[-1])
 
     # === EX Hard Gates (deduped) ===
     # R:R threshold differentiated by trade-type trend alignment
@@ -487,7 +407,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
         except Exception:
             pass
 
-    c.trade_type.risk_grade = _compute_final_grade(c.total)
+    c.trade_type.risk_grade = _compute_final_grade(c.total, market_type)
     c.cycle_label += f" ({c.trade_type.risk_grade})"
 
     if atr_pct > 7:
@@ -507,10 +427,12 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     if trade_1h and trade_1h.get("direction") != "wait" and trade_1h.get("direction") != direction:
         if "TF_CONFLICT" not in c.risk_tags:
             c.risk_tags.append("TF_CONFLICT")
-    if s_c3 < 2:
+    _s_c3 = next((d.score_0_100 for d in c.details if d.name == "C3_rr"), 0)
+    if _s_c3 < 2:
         if "POOR_RR" not in c.risk_tags:
             c.risk_tags.append("POOR_RR")
-    if s_a4 < 1:
+    _s_a4 = next((d.score_0_100 for d in c.details if d.name == "A4_mtf"), 0)
+    if _s_a4 < 1:
         c.risk_tags.append("MTF_CONFLICT")
     if tt.risk_grade == "EXCLUDED":
         c.risk_tags.append("EXCLUDED")
@@ -520,7 +442,6 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
     c.invalidation = _generate_invalidation(c, atr_pct)
 
     return c
-
 
 def _resolve_env_direction(env_1d, env_4h):
     """Resolve direction from 1d + 4h environment layer.
@@ -569,8 +490,6 @@ def _resolve_env_direction(env_1d, env_4h):
     # Both wait
     return "wait", env_state, tags
 
-
-
 def check_portfolio_risk(results, total_nav=10000):
     if not results:
         return results
@@ -608,7 +527,6 @@ def check_portfolio_risk(results, total_nav=10000):
                     r.trade_type.position_pct = round(r.trade_type.position_pct * 0.6, 1)
     return results
 
-
 def run_screening(crypto_data, stock_data, prices, config):
     all_symbols = {**crypto_data, **stock_data}
     results = []
@@ -623,6 +541,14 @@ def run_screening(crypto_data, stock_data, prices, config):
         if sc is None:
             continue
         results.append(sc)
-    results.sort(key=lambda x: x.total, reverse=True)
-    results = check_portfolio_risk(results)
-    return results
+    # Split into trend and range pools
+    trend_pool = [r for r in results if getattr(r, "market_type", "trend") != "range"]
+    range_pool = [r for r in results if getattr(r, "market_type", "trend") == "range"]
+    
+    trend_pool.sort(key=lambda x: x.total, reverse=True)
+    range_pool.sort(key=lambda x: x.total, reverse=True)
+    
+    trend_pool = check_portfolio_risk(trend_pool)
+    range_pool = check_portfolio_risk(range_pool)
+    
+    return {"trend": trend_pool, "range": range_pool}

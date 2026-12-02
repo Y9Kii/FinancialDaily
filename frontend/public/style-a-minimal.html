@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Style A: Dark Minimal</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0d1117;color:#e6edf3;font-family:Geist,-apple-system,sans-serif;padding:2rem}
+h1{font-size:1.5rem;font-weight:700;margin-bottom:1.5rem;letter-spacing:-0.02em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0.75rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:1rem 1.25rem;transition:border-color 0.2s}
+.card:hover{border-color:#3fb95044}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem}
+.symbol{font-size:1rem;font-weight:650}.grade{font-size:0.75rem;font-weight:700;padding:2px 6px;border-radius:4px}
+.grade-SSS{color:#c9a84c;background:rgba(201,168,76,0.1)}
+.grade-S{color:#3fb950;background:rgba(63,185,80,0.1)}
+.score{font-size:0.875rem;font-weight:700;font-family:Geist Mono,monospace;color:#3fb950}
+.plan{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:0.5rem;font-size:0.75rem}
+.plan-item{background:rgba(255,255,255,0.02);padding:0.5rem;border-radius:8px}
+.plan-label{color:#8b949e;margin-bottom:2px}.plan-value{font-family:Geist Mono,monospace;font-weight:600}
+.direction{font-size:0.6875rem;padding:2px 6px;border-radius:4px;font-weight:600}
+.long{color:#3fb950;background:rgba(63,185,80,0.1)}
+.short{color:#f85149;background:rgba(248,81,73,0.1)}
+.tag{font-size:0.625rem;padding:1px 5px;border-radius:3px;background:rgba(248,81,73,0.1);color:#f85149;margin-left:4px}
+</style></head><body>
+<h1>Style A: Dark Minimal</h1>
+<div class="grid">
+<div class="card"><div class="card-header"><span class="symbol">BTC <span class="direction long">Long</span></span><span class="grade grade-SSS">SSS</span></div><div class="score">64</div><div class="plan"><div class="plan-item"><div class="plan-label">Entry</div><div class="plan-value">$64,594</div></div><div class="plan-item"><div class="plan-label">Stop</div><div class="plan-value" style="color:#f85149">$63,102</div></div><div class="plan-item"><div class="plan-label">Target</div><div class="plan-value" style="color:#3fb950">$68,688</div></div><div class="plan-item"><div class="plan-label">R:R</div><div class="plan-value">3.7:1</div></div></div></div>
+<div class="card"><div class="card-header"><span class="symbol">ETH <span class="direction long">Long</span><span class="tag">RANGING</span></span><span class="grade grade-S">S</span></div><div class="score">58</div><div class="plan"><div class="plan-item"><div class="plan-label">Entry</div><div class="plan-value">$1,874</div></div><div class="plan-item"><div class="plan-label">Stop</div><div class="plan-value" style="color:#f85149">$1,758</div></div><div class="plan-item"><div class="plan-label">Target</div><div class="plan-value" style="color:#3fb950">$2,035</div></div><div class="plan-item"><div class="plan-label">R:R</div><div class="plan-value">1.4:1</div></div></div></div>
+<div class="card"><div class="card-header"><span class="symbol">SOL <span class="direction long">Long</span></span><span class="grade grade-S">S</span></div><div class="score">55</div><div class="plan"><div class="plan-item"><div class="plan-label">Entry</div><div class="plan-value">$126.4</div></div><div class="plan-item"><div class="plan-label">Stop</div><div class="plan-value" style="color:#f85149">$118.2</div></div><div class="plan-item"><div class="plan-label">Target</div><div class="plan-value" style="color:#3fb950">$146.8</div></div><div class="plan-item"><div class="plan-label">R:R</div><div class="plan-value">2.5:1</div></div></div></div>
+</div></body></html>

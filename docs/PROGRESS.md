@@ -1,6 +1,6 @@
 # Financial Daily -- Project Progress
 
-> v9.0 | 2026-07-28 | S/R interaction cycles + 3-segment structural TP/SL + Multi-source data
+> v10.3 | 2026-08-04 | Budget-based tier scoring (S=80,A=40,B=30,C=20) + Chinese rationales + grade calibration
 
 ---
 
@@ -9,7 +9,7 @@
 ```
 Project:  C:\Users\14117\FinancialDaily
 Python:   C:\Users\14117\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe
-Backend:  python -m uvicorn backend.main:app --host 0.0.0.0 --port 8765
+Backend:  python -m uvicorn backend.main:app --host 0.0.0.0 --port 8766
 Frontend: .\node_modules\.bin\vite.cmd --host 0.0.0.0 --port 5173 (from frontend/)
 Generate: python run_v3_report_no_push.py
 Open:     http://localhost:5173
@@ -88,11 +88,93 @@ Open:     http://localhost:5173
 - [x] **ThreadPoolExecutor**: 5-worker parallel fetching for both crypto and stocks
 - [x] **Scheduled task**: Windows daily task at 08:00 for auto report generation
 
-### Pending: Architecture Split
-- [ ] Split screener.py into scoring/ module (trend, momentum, position, sl_tp, rr_gate, orchestrator)
-- [ ] Multi-window Codex development setup
-- [ ] Direction detection repair for major coins
-- [ ] Symbol pool cleanup
+### v10.0: Tier-Weighted Scoring (completed)
+
+---
+
+## v10.0: Tier-Weighted Scoring System (S/A/B/C/EX)
+
+- [x] **Architecture restructure**: A-E category weights Â¡Ãº S/A/B/C priority tiers (ÃÂ2.0/1.5/1.0/0.5)
+- [x] **EX hard gates**: 5 red-flag conditions (RR/Vol/ADX/Funding/RSI), mark but don't eliminate
+- [x] **Unbounded scoring**: removed 100-point cap, tier-weighted accumulation
+- [x] **New indicators**: B5 Wick Quality (Pin Bar detection), B6 EMA Bounce (multi-EMA touch)
+- [x] **Merged D1**: stop validity merged into R:R (S-tier)
+- [x] **ADR-0006 override**: RR<1.5 no longer skips symbol, marks EX instead
+- [x] **S-tier optimized**: A1(recency+ratio), A2(5-level+bonuses), A3(DI directional), C3(fixed gradient bug)
+- [x] **A-tier optimized**: A4(TF-level weighted+ADX check), B2(divergence+resonance+4-tier), C1(width+alignment+strength)
+- [x] **B-tier optimized**: B1(15m priority), B3(3-signal source), C2(side check), B5(full rewrite), B6(tolerance+EMA55)
+- [x] **C-tier optimized**: B4(all symbols), D2(wider optimal zone), E1(4-tier), E2(BTC magnitude), E3(5-tier)
+- [x] **EX optimized**: RR differentiated by trend mode, Vol by asset type, ADX tightened to <12/>70, new EXTREME_RSI
+- [x] **46-symbol backtest**: score range 0-102.8, SSS=4, EX=15/46(33%)
+
+
+
+### v10.1: News Module Optimization (completed)
+- [x] **Pipeline reorder**: fetch -> classify -> rank -> translate (was: translate all -> rank)
+- [x] **AI pipeline split**: classify_items (keyword, <0.1s) + translate_items (Zhipu GLM / Google)
+- [x] **Zhipu GLM-4-Flash integration**: AI batch translation, auto-fallback to Google Translate
+- [x] **API cache layer**: in-memory TTL cache (5min), force bypass parameter
+- [x] **Performance**: 82s -> 18s (keyword) / 43s cold -> 2s cached (instant)
+- [x] **Bug fix**: double translation in run_v3_report_no_push.py
+- [x] **Bug fix**: stale import path in scheduler.py (fetcher.news -> modules.news)
+- [x] **Frontend rebuild**: dist/ synced with latest UI components
+- [x] **Tests**: 7/7 passing
+
+### v10.1: Frontend UI Redesign (completed 2026-07-29)
+- [x] **PickCard rewrite**: EX red badge next to grade, risk_tags yellow/orange collapsible secondary
+- [x] **TPBar component**: three-segment take-profit progress bar (TP1/TP2/TP3), card + modal shared
+- [x] **DetailModal 3 tabs**: trade plan (TPBar), analysis logic (S/A/B/C tier flat layout), score details (sorted by completion %)
+- [x] **IndicatorRow upgrade**: tier badge colors (S=purple, A=blue, B=green, C=gray), progress by score/max_score
+- [x] **Score gradient**: rarity-based 0-170 (SSS rainbow, SS gold, S dark-gold, A green, B amber, C gray)
+- [x] **Chinese full coverage**: all indicator labels, risk_tags, ex_tags, rationales translated to Chinese
+- [x] **Format.ts expanded**: EX_TAG_CN, CATEGORY_CN, INDICATOR_LABEL_CN, INDICATOR_META fallback, resolveIndicatorMeta(), scoreGradient()
+- [x] **Types updated**: PickItem.ex_tags, IndicatorDetail.category/max_score, TradeLevels.partial_tp2_ratio
+- [x] **TradePanel simplified**: delegates to TPBar for backward compatibility
+- [x] **CSS additions**: ex-badge, tag-ex, tag-risk, tp-bar-* full style set
+- [x] **Backward compatible**: resolveIndicatorMeta() falls back to hardcoded INDICATOR_META when backend lacks category/max_score fields
+- [x] **TypeScript**: zero compilation errors
+### v10.2: Budget-Based Scoring + RR Fix (completed)
+
+### v10.3: Speed + Scoring Overhaul (completed 2026-08-04)
+
+#### Speed Optimization
+- [x] **Parallel scoring**: ThreadPoolExecutor(5) in run_screening, scoring 59s -> 37s
+- [x] **Pre-fetch cache warming**: prefetch.py runs at 20:00 + system startup
+- [x] **Scheduled tasks**: FinancialDaily-Prefetch at 20:00, FinancialDaily-Startup at login
+- [x] **Startup script**: start_daily.bat auto-installs deps + starts servers
+
+#### Scoring Engine v10.3
+- [x] **Weight-based scoring**: Sx2.5, Ax2.0, Bx1.0, Cx0.5 (replaced budget-based)
+- [x] **Unified market state**: detect_market_state() 5-dimension diagnosis (direction+trend+volatility+limit+confidence)
+- [x] **Direction detection**: detect_direction() 3-signal voting (breakout+trend+structure), NO_DIRECTION 33% -> 0%
+- [x] **Multi-TF market state**: 5 timeframes (1D/4H/1H/15M/5M), 1D priority x0.7 on conflict
+- [x] **Adaptive RSI thresholds**: 5-tier per volatility regime, based on 104-sample OKX backtest
+- [x] **Trade type simplification**: direct market_state.direction comparison, no redundant structure/EMA calls
+- [x] **Tier adjustments**: B6 EMA bounce B->A, B4 Volume C->B, B2 RSI extreme A->B, B3 MACD B->C
+- [x] **Grade thresholds**: SSS>=117, SS>=113, S>=106, A>=90, B>=60, C<60 (47-symbol distribution)
+- [x] **New functions**: detect_market_state(), detect_direction(), atr_percentile(), rsi_thresholds()
+- [x] **Backtest verified**: 47 symbols, NO_DIRECTION=0, score range 47-117
+
+
+### v10.2: Budget-Based Scoring + RR Fix + Grade Calibration + Chinese Rationales (completed 2026-07-29)
+- [x] **Budget-based scoring**: replaced tier weight multipliers with fixed budget allocation (S=80, A=40, B=30, C=20, total=170)
+- [x] **Per-indicator budget**: 18 indicators each get fixed point cap = tier_budget x priority_pct
+- [x] **7-trader analysis**: budget ratios derived from Paul Tudor Jones, Ed Seykota, Druckenmiller, Raschke, Minervini + 2 Chinese community archetypes
+- [x] **A/B inversion fixed**: A-tier 18% > B-tier 14% (was 14.8% < 17.6% with weight multipliers)
+- [x] **RR recalculation fix**: fallback stop now recalculates rr_tp2 from actual partial_tp2, fixing 11 symbols with C3_rr=0
+- [x] **Grade thresholds calibrated**: SSS>=118, SS>=110, S>=102, A>=90, B>=60 (was 90/75/60/40/20, caused 50% SSS)
+- [x] **Grade distribution**: SSS=5(11%), SS=6(13%), S=6(13%), A=7(15%), B=2(4%), wait=20(43%)
+- [x] **Chinese rationales**: context.py, risk.py, wick_quality.py, ema_bounce.py, momentum.py fully translated; trend.py partial
+- [x] **EX conditions**: RR differentiated by trend_mode (1.2-2.5), Vol by asset (crypto>10%, stock>7%), ADX tightened to <12/>70, new EXTREME_RSI
+- [x] **Frontend UI v10.1**: PickCard EX badge, TPBar 3-segment, DetailModal 3 tabs, IndicatorRow tier colors, score gradient 0-170
+- [x] **Frontend API doc**: docs/scoring-v10-frontend-api.md for frontend team
+
+### Pending (v10.3 backlog)
+- [ ] Ranging market scoring weights (mean reversion strategy)
+- [ ] Adaptive entry timing (RSI/EMA thresholds follow volatility)
+- [ ] Adaptive SL/TP (P1+ATR hybrid, TP ratio dynamic)
+- [ ] Symbol pool cleanup (stablecoins, leveraged tokens)
+- [ ] Home module backend implementation
 
 
 ### v8.3: Structural Stop-Loss (P1 nearest effective level)
@@ -150,14 +232,20 @@ Open:     http://localhost:5173
 backend/
   fetcher/      binance.py (55 crypto, dynamic + cached)
                 bybit_stocks.py (49 stocks, cached + parallel)
-  analysis/     indicators.py (16 functions)
-                screener.py (17 indicators, v8.1 TP/SL/RR system)
-                sr_zones.py (v8.0 interaction-cycle zones, multi-TF fusion)
+  modules/
+    opportunities/     scoring/ (12 files, tier-weighted S/A/B/C system)
+                       indicators.py (16 technical indicators)
+                       sr_zones.py (interaction-cycle zones, multi-TF fusion)
+    news/              fetcher.py, ai_pipeline.py, cache.py (Zhipu GLM + TTL)
+    home/              (empty, pending)
   fetcher/
-    sources/          okx.py, coingecko.py
-    multi_crypto.py   multi-source orchestrator (OKX > Binance > CG)
+    multi_crypto.py    OKX crypto data + ThreadPoolExecutor(5)
+    bybit_stocks.py    Bybit stock data
+    sources/okx.py     OKX klines + prices with local cache
   backtest/     engine.py, metrics.py, stress_test.py, runner.py
-  api/          routes.py (FastAPI, auto-cache-bust)
+  modules/
+    news/                ai_pipeline.py, cache.py, fetcher.py, ranker.py, etc.
+  api/          routes.py (FastAPI, auto-cache-bust, news cache)
 
 frontend/src/
   App.tsx       Shell + fetch with cache-bust
@@ -189,6 +277,11 @@ docs/
 | **v8.1** | **TP/SL/RR** | **Hard RR gate + 3-segment structural TP + symmetric pairing** |
 | **v8.2** | **Multi-source** | **OKX primary + CoinGecko fallback + graceful degradation** |
 | **v8.3** | **Structural stop** | **Nearest LH/HL level, P1 mandatory, no fallback** |
+| **v10.0** | **Tier-weighted** | **S/A/B/C budget scoring (170pts), EX soft gates** |
+| **v10.1** | **News + Frontend** | **AI pipeline, TTL cache, TPBar, DetailModal** |
+| **v10.2** | **Budget scoring** | **Per-indicator budget, RR fix, Chinese rationales** |
+| **v10.3** | **Speed** | **Parallel scoring, pre-fetch cache, startup script** |
+| **v10.1** | **News optimization** | **AI pipeline + TTL cache + 4.5x speedup** |
 
 ---
 

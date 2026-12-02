@@ -1,9 +1,9 @@
-"""AI pipeline: Zhipu GLM for classification, sentiment, and translation."""
+"""AI pipeline: classify (keyword fast-path) + translate (Google / Zhipu)."""
+
 import json
 import os
 from .models import NewsItem
 
-# Fallback imports (used when AI unavailable)
 from .sources import (
     POS_WORDS, NEG_WORDS,
     CRYPTO_KW, MACRO_KW, EARNINGS_KW, REG_KW,
@@ -11,7 +11,7 @@ from .sources import (
 
 
 def _keyword_classify(title: str) -> str:
-    """Fallback: keyword-based category classification."""
+    """Keyword-based category classification (fast, no network)."""
     t = title.lower()
     if any(k in t for k in REG_KW):
         return "regulation"
@@ -25,7 +25,7 @@ def _keyword_classify(title: str) -> str:
 
 
 def _keyword_sentiment(title: str) -> str:
-    """Fallback: keyword-based sentiment analysis."""
+    """Keyword-based sentiment analysis (fast, no network)."""
     t = title.lower()
     p = sum(1 for w in POS_WORDS if w in t)
     n = sum(1 for w in NEG_WORDS if w in t)
@@ -37,7 +37,7 @@ def _keyword_sentiment(title: str) -> str:
 
 
 def _keyword_translate(title: str, summary: str) -> tuple[str, str]:
-    """Fallback: Google Translate via deep_translator."""
+    """Google Translate via deep_translator (per-item, network call)."""
     try:
         from deep_translator import GoogleTranslator
         t = GoogleTranslator(source="en", target="zh-CN")
@@ -69,38 +69,93 @@ News items:
 {joined}"""
 
 
-def classify_and_translate(items: list[NewsItem]) -> list[NewsItem]:
-    """Run AI pipeline: classify + sentiment + translate for all items.
+def classify_items(items: list[NewsItem]) -> list[NewsItem]:
+    """Fast keyword-based classify + sentiment. No network, no translation.
 
-    Falls back to keyword matching + Google Translate if:
-    - ZHIPU_API_KEY not set
-    - zhipuai SDK not installed
-    - API call fails (rate limit, timeout, etc.)
+    Fills in item.category and item.sentiment for ranking.
+    title_cn / summary_cn are left empty -- translate_items() fills those later.
+    """
+    for item in items:
+        item.category = _keyword_classify(item.title)
+        item.sentiment = _keyword_sentiment(item.title)
+    return items
+
+
+def translate_items(items: list[NewsItem], use_ai: bool = None) -> list[NewsItem]:
+    """Translate titles and summaries to Simplified Chinese.
+
+    If ZHIPU_API_KEY is set and use_ai is not False, uses Zhipu GLM batch translation.
+    Otherwise falls back to Google Translate (one call per item).
+    Only items passed in are translated -- call AFTER ranking.
+    """
+    if not items:
+        return items
+
+    api_key = os.environ.get("ZHIPU_API_KEY", "")
+    if use_ai is False:
+        api_key = ""
+
+    if api_key:
+        try:
+            from zhipuai import ZhipuAI
+            client = ZhipuAI(api_key=api_key)
+            prompt = _build_ai_prompt(items)
+            response = client.chat.completions.create(
+                model="glm-4-flash",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.3,
+                max_tokens=2048,
+            )
+            result_text = response.choices[0].message.content
+            if "```" in result_text:
+                result_text = result_text.split("```")[1]
+                if result_text.startswith("json"):
+                    result_text = result_text[4:]
+            data = json.loads(result_text)
+            results = {r["index"]: r for r in data.get("results", [])}
+
+            for i, item in enumerate(items):
+                r = results.get(i, {})
+                # AI results may also override category/sentiment with better accuracy
+                item.category = r.get("category", item.category)
+                item.sentiment = r.get("sentiment", item.sentiment)
+                item.title_cn = r.get("title_cn", "") or item.title
+                item.summary_cn = r.get("summary_cn", "") or item.summary[:120]
+            return items
+        except Exception:
+            pass  # Fall through to Google Translate
+
+    # Google Translate fallback (per-item)
+    for item in items:
+        item.title_cn, item.summary_cn = _keyword_translate(item.title, item.summary)
+    return items
+
+
+def classify_and_translate(items: list[NewsItem]) -> list[NewsItem]:
+    """Backward-compatible: classify + translate all items at once.
+
+    Kept for existing callers. New callers should use classify_items() then
+    rank_news() then translate_items() for better performance.
     """
     if not items:
         return items
 
     api_key = os.environ.get("ZHIPU_API_KEY", "")
     if not api_key:
-        # No API key -- use keyword fallback
-        for item in items:
-            item.category = _keyword_classify(item.title)
-            item.sentiment = _keyword_sentiment(item.title)
-            item.title_cn, item.summary_cn = _keyword_translate(item.title, item.summary)
-        return items
+        classify_items(items)
+        return translate_items(items, use_ai=False)
 
     try:
         from zhipuai import ZhipuAI
         client = ZhipuAI(api_key=api_key)
         prompt = _build_ai_prompt(items)
         response = client.chat.completions.create(
-            model="glm-4-flash",  # Free tier model
+            model="glm-4-flash",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.3,
             max_tokens=2048,
         )
         result_text = response.choices[0].message.content
-        # Extract JSON from response (may be wrapped in markdown)
         if "```" in result_text:
             result_text = result_text.split("```")[1]
             if result_text.startswith("json"):
@@ -115,10 +170,7 @@ def classify_and_translate(items: list[NewsItem]) -> list[NewsItem]:
             item.title_cn = r.get("title_cn", "") or item.title
             item.summary_cn = r.get("summary_cn", "") or item.summary[:120]
     except Exception:
-        # API failure -- fall back to keyword matching
-        for item in items:
-            item.category = _keyword_classify(item.title)
-            item.sentiment = _keyword_sentiment(item.title)
-            item.title_cn, item.summary_cn = _keyword_translate(item.title, item.summary)
+        classify_items(items)
+        translate_items(items, use_ai=False)
 
     return items

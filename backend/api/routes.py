@@ -39,11 +39,26 @@ async def api_news(date: str = Query(default=None), category: str = Query(defaul
     return {"news": news, "total": len(news)}
 
 @router.get("/news/live")
-async def api_news_live(top_n: int = Query(default=10, ge=5, le=30), category: str = Query(default=None)):
-    """Live news fetch: triggers full pipeline (sources -> AI -> rank)."""
+async def api_news_live(
+    top_n: int = Query(default=10, ge=5, le=30),
+    category: str = Query(default=None),
+    force: bool = Query(default=False),
+):
+    """Live news fetch: triggers full pipeline (sources -> AI -> rank).
+
+    Caches results for 5 minutes. Use ?force=true to bypass cache.
+    """
     from ..modules.news import fetch_all_news
+    from ..modules.news.cache import get as cache_get, set as cache_set
+
+    if not force:
+        cached = cache_get(top_n, category)
+        if cached is not None:
+            return {"news": cached, "total": len(cached), "cached": True}
+
     items = fetch_all_news(top_n=top_n)
     news = [item.to_dict() for item in items]
     if category:
         news = [n for n in news if n.get("category") == category]
-    return {"news": news, "total": len(news)}
+    cache_set(top_n, news, category)
+    return {"news": news, "total": len(news), "cached": False}

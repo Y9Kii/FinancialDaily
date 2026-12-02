@@ -21,6 +21,31 @@ TREND_WEIGHTS = {
     "C": 0.5,
 }
 
+# Range-market indicator tier mapping
+# S: B2_extreme, C2_distance, C3_rr  -- mean-reversion core signals
+# A: C1_sr, B5_wick              -- range boundary confirmation
+# B: B6_ema, B1_rsi_slope, B4_volume, B3_macd, D2_vol -- auxiliary
+# C: A1..A4, D3, E1..E3         -- trend indicators de-weighted
+RANGE_TIER = {
+    "C2_distance": "S", "C1_sr": "S", "D2_vol": "S", "B2_extreme": "S", "B5_wick": "S",
+    "B1_rsi_slope": "A", "A3_adx": "A", "B6_ema": "A",
+    "B3_macd": "B", "B4_volume": "B", "C3_rr": "B",
+    "A1_structure": "C", "A2_ema": "C", "A4_mtf": "C",
+    "D3_corr": "C", "E1_funding": "C", "E2_btc": "C", "E3_fg": "C",
+}
+
+# Trend-market indicator tier mapping (trend-following indicators UP, mean-reversion DOWN)
+# S: A1_structure, A2_ema, A3_adx, C3_rr  -- trend structure/core
+# A: C1_sr, A4_mtf, B6_ema           -- entry/timing confirmation
+# B: C2_distance, B1_rsi_slope, B5_wick, B4_volume, B2_extreme -- auxiliary
+# C: D2_vol, B3_macd, D3_corr, E1..E3 -- de-weighted, environment
+TREND_TIER = {
+    "A1_structure": "S", "A2_ema": "S", "A3_adx": "S", "C3_rr": "S",
+    "C1_sr": "A", "A4_mtf": "A", "B6_ema": "A",
+    "C2_distance": "B", "B1_rsi_slope": "B", "B5_wick": "B", "B4_volume": "B", "B2_extreme": "B",
+    "D2_vol": "C", "B3_macd": "C", "D3_corr": "C", "E1_funding": "C", "E2_btc": "C", "E3_fg": "C",
+}
+
 # Tier budget allocation (total = 170)
 # Each tier has a fixed point budget; indicators within each tier split by priority
 TIER_BUDGET = {
@@ -100,6 +125,7 @@ class Scorecard:
     regime_1d: str = ""
     regime_4h: str = ""
     regime_1h: str = ""
+    market_type: str = "trend"
     trade_logic: str = ""
     bear_case: str = ""
     invalidation: str = ""
@@ -110,23 +136,25 @@ def _detail(name, label, category, score, max_s, rationale=""):
                            score_0_100=round(score, 1), max_score=int(max_s), rationale=rationale)
 
 
-def _compute_final_grade(total_score):
+def _compute_final_grade(total_score, market_type="trend"):
     """Map tier-weighted total to grade. Unbounded input, threshold-based output.
-    Thresholds: SSS>=118, SS>=110, S>=102, A>=90, B>=60, C<60.
-    Calibrated for budget-based scoring (S=80, A=40, B=30, C=20, total=170).
+    market_type="trend" uses trend-market thresholds (calibrated for TREND_WEIGHTS).
+    market_type="range" uses range-market thresholds (calibrated for RANGE_WEIGHTS).
     """
-    if total_score >= 117:
-        return "SSS"
-    elif total_score >= 113:
-        return "SS"
-    elif total_score >= 106:
-        return "S"
-    elif total_score >= 90:
-        return "A"
-    elif total_score >= 60:
-        return "B"
+    if market_type == "range":
+        if total_score >= 118:   return "SSS"
+        elif total_score >= 108:  return "SS"
+        elif total_score >= 95:   return "S"
+        elif total_score >= 75:   return "A"
+        elif total_score >= 48:   return "B"
+        else:                    return "C"
     else:
-        return "C"
+        if total_score >= 117:    return "SSS"
+        elif total_score >= 113:   return "SS"
+        elif total_score >= 106:   return "S"
+        elif total_score >= 90:    return "A"
+        elif total_score >= 60:    return "B"
+        else:                     return "C"
 
 
 def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h, vol_4h="normal", vol_1h="normal", dir_1d=None, dir_1h=None):

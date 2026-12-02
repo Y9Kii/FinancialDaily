@@ -43,8 +43,9 @@ news_data = [n.to_dict() for n in news_items]
 print(f"  {len(news_data)} top impact news (ZH)")
 
 print("Screening...")
-results = run_screening(crypto_data, stock_data, prices, config)
-print(f"  Qualified: {len(results)}")
+pools = run_screening(crypto_data, stock_data, prices, config)
+trend_results = pools["trend"]
+range_results = pools["range"]
 
 today = datetime.now().strftime("%Y-%m-%d")
 btc = prices.get("BTC", {}); eth = prices.get("ETH", {})
@@ -64,12 +65,25 @@ if btc_df is not None and len(btc_df) >= 50:
     ma50 = btc_df["close"].rolling(50).mean().iloc[-1]
     fg = min(100, max(0, int(50 + (btc_df["close"].iloc[-1] / ma50 - 1) * 200)))
 
-picks_data = []
-for i, r in enumerate(results):
-    picks_data.append({"rank":i+1,"symbol":r.symbol,"asset_type":r.asset_type,"price":r.price,"change_24h":r.change_24h,"score":r.total,"direction":r.direction,"cycle_label":r.cycle_label or "","rsi":{"1h":None,"4h":None,"1d":None},"ema_alignment":{"4h":"neutral","1d":"neutral"},"atr_pct":0,"has_divergence":"none","signals":r.signals,"warnings":r.warnings,"details":[{"name":d.name,"label":d.label,"score":d.score_0_100,"rationale":d.rationale} for d in r.details],"trade_type":{"trend_mode":r.trade_type.trend_mode,"entry_mode":r.trade_type.entry_mode,"risk_grade":r.trade_type.risk_grade,"position_pct":r.trade_type.position_pct,"rr_multiplier":r.trade_type.rr_multiplier} if r.trade_type else None,"risk_tags":r.risk_tags,"ex_tags":r.ex_tags,"score_raw":r.total_raw,"trade_logic":r.trade_logic,"bear_case":r.bear_case,"invalidation":r.invalidation,"trade_levels":{"entry_price":r.trade_levels.entry_price,"stop_loss":r.trade_levels.stop_loss,"take_profit":r.trade_levels.take_profit,"entry_cycle":r.trade_levels.entry_cycle,"entry_rationale":r.trade_levels.entry_rationale,"stop_rationale":r.trade_levels.stop_rationale,"target_rationale":r.trade_levels.target_rationale,"partial_tp_enabled":r.trade_levels.partial_tp_enabled,"partial_tp1":r.trade_levels.partial_tp1,"partial_tp1_ratio":r.trade_levels.partial_tp1_ratio,"partial_tp1_rationale":r.trade_levels.partial_tp1_rationale,"partial_tp2":r.trade_levels.partial_tp2,"move_stop_to_entry":r.trade_levels.move_stop_to_entry,"rr_tp2":r.trade_levels.rr_tp2} if r.trade_levels else None})
-    print(f"  #{i+1} {r.symbol:6s} [{r.asset_type}] {r.direction:6s} Sc:{r.total:4.1f}")
+def _make_pick(r, rank):
+    return {"rank":rank,"symbol":r.symbol,"asset_type":r.asset_type,"price":r.price,"change_24h":r.change_24h,"score":r.total,"direction":r.direction,"cycle_label":r.cycle_label or "","rsi":{"1h":None,"4h":None,"1d":None},"ema_alignment":{"4h":"neutral","1d":"neutral"},"atr_pct":0,"has_divergence":"none","signals":r.signals,"warnings":r.warnings,"details":[{"name":d.name,"label":d.label,"score":d.score_0_100,"rationale":d.rationale} for d in r.details],"trade_type":{"trend_mode":r.trade_type.trend_mode,"entry_mode":r.trade_type.entry_mode,"risk_grade":r.trade_type.risk_grade,"position_pct":r.trade_type.position_pct,"rr_multiplier":r.trade_type.rr_multiplier} if r.trade_type else None,"risk_tags":r.risk_tags,"ex_tags":r.ex_tags,"score_raw":r.total_raw,"trade_logic":r.trade_logic,"bear_case":r.bear_case,"invalidation":r.invalidation,"trade_levels":{"entry_price":r.trade_levels.entry_price,"stop_loss":r.trade_levels.stop_loss,"take_profit":r.trade_levels.take_profit,"entry_cycle":r.trade_levels.entry_cycle,"entry_rationale":r.trade_levels.entry_rationale,"stop_rationale":r.trade_levels.stop_rationale,"target_rationale":r.trade_levels.target_rationale,"partial_tp_enabled":r.trade_levels.partial_tp_enabled,"partial_tp1":r.trade_levels.partial_tp1,"partial_tp1_ratio":r.trade_levels.partial_tp1_ratio,"partial_tp1_rationale":r.trade_levels.partial_tp1_rationale,"partial_tp2":r.trade_levels.partial_tp2,"move_stop_to_entry":r.trade_levels.move_stop_to_entry,"rr_tp2":r.trade_levels.rr_tp2} if r.trade_levels else None}
 
-report = {"date":today,"meta":{"generated_at":datetime.now().isoformat(),"symbols_analyzed":len(symbols)+len(stock_symbols),"picks_count":len(picks_data)},"market_snapshot":{"btc_price":btc.get("price",0),"btc_change_24h":btc.get("change_24h",0),"eth_price":eth.get("price",0),"eth_change_24h":eth.get("change_24h",0),"fear_greed_index":fg},"news":news_data,"picks":picks_data,"supplementary":[f"BTC: {btc.get('change_24h',0):+.1f}% | ${btc.get('price',0):,.0f}",f"ETH: {eth.get('change_24h',0):+.1f}% | ${eth.get('price',0):,.0f}",f"Fear/Greed: {fg}","v6 weighted scoring: 10 indicators","Max risk 2% per trade. Reference only."]}
+trend_picks = [_make_pick(r, i+1) for i, r in enumerate(trend_results)]
+range_picks = [_make_pick(r, i+1) for i, r in enumerate(range_results)]
+all_picks = trend_picks + range_picks
+all_picks.sort(key=lambda x: x["score"], reverse=True)
+for i, p in enumerate(all_picks):
+    p["rank"] = i + 1
+
+print(f"\n=== 趋势市 ({len(trend_picks)} picks) ===")
+for p in trend_picks:
+    print(f"  #{p['rank']:<3d} {p['symbol']:6s} [{p['asset_type']}] {p['direction']:6s} Sc:{p['score']:5.1f}")
+
+print(f"\n=== 震荡市 ({len(range_picks)} picks) ===")
+for p in range_picks:
+    print(f"  #{p['rank']:<3d} {p['symbol']:6s} [{p['asset_type']}] {p['direction']:6s} Sc:{p['score']:5.1f}")
+
+report = {"date":today,"meta":{"generated_at":datetime.now().isoformat(),"symbols_analyzed":len(symbols)+len(stock_symbols),"trend_count":len(trend_picks),"range_count":len(range_picks),"picks_count":len(all_picks)},"market_snapshot":{"btc_price":btc.get("price",0),"btc_change_24h":btc.get("change_24h",0),"eth_price":eth.get("price",0),"eth_change_24h":eth.get("change_24h",0),"fear_greed_index":fg},"news":news_data,"trend_picks":trend_picks,"range_picks":range_picks,"picks":all_picks,"supplementary":[f"BTC: {btc.get('change_24h',0):+.1f}% | ${btc.get('price',0):,.0f}",f"ETH: {eth.get('change_24h',0):+.1f}% | ${eth.get('price',0):,.0f}",f"Fear/Greed: {fg}","Dual-pool scoring: trend + range","Max risk 2% per trade. Reference only."]}
 save_report(today, report, "./reports")
-print(f"\nReport saved: {today} | News: {len(news_data)} | Picks: {len(picks_data)}")
+print(f"\nReport saved: {today} | News: {len(news_data)} | Trend: {len(trend_picks)} | Range: {len(range_picks)}")
 
