@@ -2,6 +2,7 @@
 
 > 面向在本仓库工作的 AI Agent 与人类开发者。**动手前请完整读一遍。**
 > 本文件与 `docs/ARCHITECTURE.md`、`docs/DOMAIN.md` 共同构成唯一的权威说明。
+> 项目级规则见 `../../00 从这里开始/项目管理总纲.md`。
 
 ---
 
@@ -19,17 +20,19 @@
 | 用途 | 命令 |
 |---|---|
 | Python 解释器 | `C:\Users\14117\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe` |
-| 生成当日日报 | `python run_daily_report.py`（约 60 秒，需联网） |
+| 生成当日日报 | `python run_daily_report.py`（约 60–90 秒，需联网） |
 | 预热缓存 | `python prefetch.py` |
 | 启动后端 | `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8766` |
 | 启动前端 | `cd frontend && npm run dev`（固定 5300，strictPort） |
 | 一键启动 | 双击 `start.bat` |
 | 只重跑日报 | 双击 `run_report.bat` |
 | 冒烟测试 | `python scripts/smoke_test.py`（无需网络，约 3 秒） |
-| 单元测试 | `pytest tests -q`（**注意第 8 节，部分测试当前是坏的**） |
+| 单元测试 | `pytest tests -q`（当前 16 个全部通过） |
 
 **端口约定**：后端 `8766`，前端 `5300`。
-前端故意开启 `strictPort` —— 端口被占时**直接报错**，不允许 Vite 静默顺延到别的端口（曾经因此打开成另一个项目的页面）。
+前端故意开启 `strictPort`——端口被占时**直接报错**，不允许 Vite 静默顺延（曾因此打开成另一个项目的页面）。
+
+**网络**：本机访问 GitHub 依赖系统代理 `127.0.0.1:7897`，已写入 `git config --global http.proxy`。代理未开启时 `git push` 会超时，属环境问题，不是仓库问题。
 
 ---
 
@@ -45,7 +48,7 @@
 | `tests/` | 测试 | 可改 |
 | `scripts/` | 工具脚本（`smoke_test.py` 有效） | 可改 |
 | `scripts/archive/` | **一次性修补脚本，跑完即废弃** | **禁止再运行** |
-| `docs/` | 现行文档 | 需同步更新 |
+| `docs/` | 现行技术文档 | 需同步更新 |
 | `../../02 项目记录/` | 当前进度、历史记录、研究笔记 | **只读，不要改** |
 | `../../04 历史版本/` | v7–v10 设计规格与优化报告 | **只读** |
 | `reports/` | 每日产物 | 不手工编辑 |
@@ -67,7 +70,7 @@
    - 趋势市：`TREND_WEIGHTS` = S×2.5 / A×2.0 / B×1.0 / C×0.5
    - 震荡市：`RANGE_TIER`（另一套映射，均值回归类升权）
    - 等级阈值：`shared._compute_final_grade()`，趋势市 117/113/106/90/60，震荡市 118/108/95/75/48
-   - 改动权重或阈值后，必须重新跑 `scripts/smoke_test.py` 并记录新的分布
+   - 改动权重或阈值后，必须重跑 `scripts/smoke_test.py` 并记录新的分布
 
 4. **18 项指标 ID**
    `A1_structure` `A2_ema` `A3_adx` `A4_mtf` `B1_rsi_slope` `B2_extreme` `B3_macd` `B4_volume`
@@ -85,9 +88,11 @@
 ## 5. 改动流程
 
 1. 先读 `docs/ARCHITECTURE.md`（骨架）和 `docs/DOMAIN.md`（术语）
-2. 小步改，一次只做一件事
-3. 跑第 6 节验证清单
-4. 在 `CHANGELOG.md` 追加一条（日期 + 改了什么 + 为什么）
+2. 从 `main` 切出功能分支（见第 10 节）
+3. 小步改，一次只做一件事
+4. 跑第 6 节验证清单
+5. 在 `CHANGELOG.md` 的「未发布」区追加一条（日期 + 改了什么 + 为什么）
+6. 提交 → 推送 → 开 PR → 等明确同意后合并
 
 **不要**在没有验证的情况下声称「已完成」「测试通过」。
 
@@ -96,7 +101,7 @@
 ## 6. 验证清单（提交前必跑）
 
 ```powershell
-cd C:\Users\14117\Desktop\FinancialDaily
+cd "C:\Users\14117\Desktop\FinancialDaily\01 正式应用\financial-daily"
 $py = "C:\Users\14117\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
 
 # 1) 导入冒烟
@@ -105,21 +110,24 @@ $py = "C:\Users\14117\.cache\codex-runtimes\codex-primary-runtime\dependencies\p
 # 2) 评分流水线冒烟（不需要网络）
 & $py scripts/smoke_test.py
 
-# 3) 后端可启动 + 能出数据
+# 3) 单元测试
+& $py -m pytest tests -q
+
+# 4) 后端可启动 + 能出数据
 & $py -m uvicorn backend.main:app --port 8766
 # 另开窗口: curl http://127.0.0.1:8766/api/status
 
-# 4) 工作区只含预期改动
+# 5) 工作区只含预期改动
 git status --porcelain
 ```
 
-数据抓取相关改动，还要额外跑一次 `python run_daily_report.py` 并检查 `reports/{今天}/report.json` 的 `meta.picks_count` 是否合理（不应为 0）。
+数据抓取相关改动，还要额外跑一次 `python run_daily_report.py`，并检查 `reports/{今天}/report.json` 的 `meta.picks_count` 是否合理（不应为 0）。
 
 ---
 
 ## 7. 编码规范
 
-- **Python 文件必须用编辑器/Python 改，禁止用 PowerShell 重写**——会破坏 UTF-8 中文（本项目历史文档里已有乱码教训）
+- **Python 文件必须用编辑器改，禁止用 PowerShell 重写**——会破坏 UTF-8 中文（历史文档已有乱码教训，`Get-Content` 显示乱码不代表文件坏了，用 UTF-8 读取验证）
 - 所有文本文件保持 **UTF-8 无 BOM**；`.bat` 含中文时首行加 `chcp 65001 >nul`
 - 新代码用 `logging`，不要再用 `print`
 - **禁止新增裸 `except:`**；捕获后至少 `logger.warning(...)`
@@ -127,41 +135,112 @@ git status --porcelain
 
 ---
 
-## 8. 已知失效模块（改动前必看）
+## 8. 已知限制与历史修复
 
-| 模块 | 状态 | 说明 |
+### 当前限制（截至 2026-12-03）
+
+| 项 | 说明 |
+|---|---|
+| 等级通胀 | 2026-12-03 的 66 条里 SSS 占 26 条（39%）；权重上限已升至约 178，阈值仍按 117 校准 |
+| 恐惧贪婪 | 是 BTC 相对 50 日均线偏离的代理值，不是真实 F&G 指数 |
+| `change_24h` | 股票多为 0（只有收盘价推算） |
+| `D3_corr` | 固定 3 分，未接真实相关性矩阵 |
+| 回测 | `backend/backtest/` 可导入，但结果未接入日报 |
+| CI | 尚未配置 |
+
+### 已修复（勿再当作已知故障）
+
+| 时间 | 模块 | 修复内容 |
 |---|---|---|
-| `backend/scheduler.py` | **不可用** | import 已删除的 `backend.fetcher.crypto` / `backend.analysis.screener`；`main.py` 已注释掉调度 |
-| `backend/backtest/*` | **不可用** | import 已删除的 `backend.fetcher.binance` |
-| `tests/unit/test_indicators.py` | **跑不通** | import 已删除的 `backend.analysis.indicators` |
-| `tests/e2e/test_report.py` | **有副作用** | 会覆盖 `reports/2026-07-25` 的真实归档 |
-
-在上述模块修复前，`pytest tests` 一定失败——**这是已知状态，不是新引入的回归**。
+| 2026-12-03 | `backend/scheduler.py` | 重写为调用唯一入口，可正常导入 |
+| 2026-12-03 | `backend/backtest/*` | 改用 `multi_crypto`，适配 `run_screening` 的字典返回 |
+| 2026-12-03 | `tests/unit`、`tests/e2e` | 修正导入；e2e 改用 `tmp_path`，不再覆盖真实归档 |
+| 2026-12-03 | `backend/api/routes.py` | 跨天自动回退到最近一份报告，消除 0–8 点「暂无数据」 |
+| 2026-12-03 | `backend/modules/news/ai_pipeline.py` | 重写：定界符隔离 + 枚举校验 + 单一调用路径 |
+| 2026-12-03 | 微信推送 | 第三方中转（Server酱 / PushPlus）已整体移除 |
 
 ---
 
 ## 9. 禁止事项
 
-1. **不碰 `C:\Users\14117\Desktop\食序项目`**——那是另一个项目，与本报无关。
+1. **不碰 `C:\Users\14117\Desktop\食序项目`**——那是另一个项目，只可作为管理方式的只读参考。
 2. **不擅自启停进程、改端口、删除用户数据**；动手前先说明并征得同意。
-3. **密钥不入库**：`config.yaml` 里仍有推送 key，迁移到 `.env` 后应清空。
-4. 不提交 `cache/`、`reports/`、`node_modules/`、`__pycache__/`。
-5. 不删除 `../../02 项目记录/`、`../../04 历史版本/` 里的历史材料——它们是决策依据。
+3. **密钥不入库**：任何 token / key / webhook 只放环境变量或本地 `.env`（已被忽略），不写进 `config.yaml`。
+4. 不提交 `cache/`、`reports/`、`node_modules/`、`__pycache__/`、`.env`。
+5. 不删除 `../../02 项目记录/`、`../../04 历史版本/` 里的历史材料。
+6. **不 force push、不在 `main` 上直接开发**。
 
 ---
 
-## 10. 文档地图
+## 10. 分支、提交与推送
+
+### 分支模型
+
+| 分支 | 用途 |
+|---|---|
+| `main` | 稳定分支，**只读**；只能通过 PR 合入 |
+| `feat/<主题>` | 新功能 |
+| `fix/<主题>` | 缺陷修复 |
+| `docs/<主题>` | 文档与规范 |
+| `chore/<主题>` | 依赖、构建、杂务 |
+
+### 提交流程
+
+1. 从最新 `main` 切分支：`git checkout main && git pull --ff-only && git checkout -b feat/xxx`
+2. 只暂存明确要提交的文件，不用 `git add -A` 盲加
+3. 提交信息用中文，动词开头：`fix: 修复跨天日报 404`、`docs: 补充版本规范`
+4. 推送：`git push -u origin <分支>`
+5. 开 PR：`gh pr create --base main --head <分支>`
+6. **等用户明确同意后再合并**（PR 描述里必须写：改了什么、为什么、验证结果）
+7. 合并后本地快进：`git checkout main && git pull --ff-only`
+8. 如果快进失败，说明本地有分叉，**先查原因，不要强行 merge 或 reset**
+
+### 硬规则
+
+- 不 force push（`--force`、`--force-with-lease` 默认禁止）
+- 不在 `main` 上直接提交
+- PR 未获同意前不合并
+- 合并方式优先 squash 或普通 merge，保持 `main` 线性可快进
+
+---
+
+## 11. 版本与发布
+
+### 版本格式
+
+`主版本.次版本.修订号`，例如 `10.4.0`。唯一来源是仓库根目录的 `VERSION` 文件。
+
+| 位 | 何时递增 |
+|---|---|
+| 主版本 | 架构或对外契约发生不兼容变化（如 report.json 结构重写） |
+| 次版本 | 一组完整功能或明显能力提升（如新增震荡池评分） |
+| 修订号 | 兼容性修复、小幅优化、文档与配置调整 |
+
+### 记录规则
+
+1. 开发中的改动一律写进 `CHANGELOG.md` 的 **`[未发布]`** 区，不提前改 `VERSION` 的发布日期语义
+2. 正式发布时才：更新 `VERSION` → 把 `[未发布]` 改为 `[x.y.z] — 日期` → 打 tag `v<x.y.z>`
+3. **不补造 tag、不倒填历史发布**；没发版就不打 tag
+4. 界面方案编号（V3/V5.1 之类）与产品版本是两回事，不要混用
+5. 涉及第 4 节契约的改动，至少升**次版本**
+
+### 当前版本
+
+`VERSION` = `10.4.0`，**未发布、无 tag**。首个正式发布建议在等级阈值校准与 CI 就绪后进行。
+
+---
+
+## 12. 文档地图
 
 | 文档 | 内容 |
 |---|---|
 | `README.md` | 项目定位、快速开始 |
-| `AGENTS.md` | 本文件：协作与开发约定 |
+| `AGENTS.md` | 本文件：协作、分支、版本约定 |
+| `VERSION` | 当前版本号（唯一来源） |
+| `CHANGELOG.md` | 版本历史与未发布变更 |
 | `docs/ARCHITECTURE.md` | 分层、数据流、评分与交易计划、API |
-| `docs/DOMAIN.md` | 领域术语表（结构/区间/多周期/软门控…） |
-| `../../02 项目记录/当前进度与交接/` | 版本演进与待办 |
-| `CHANGELOG.md` | 精简版本历史 |
+| `docs/DOMAIN.md` | 领域术语表 |
 | `docs/adr/` | 12 篇架构决策记录 |
-| `../../02 项目记录/历史记录/` | v10.x 优化报告、旧交接（历史） |
+| `../../00 从这里开始/` | 项目管理总纲、总览、文件索引 |
+| `../../02 项目记录/` | 当前进度与交接、历史记录、研究笔记 |
 | `../../04 历史版本/设计规格/` | 设计规格与实施计划（历史） |
-| `../../02 项目记录/研究笔记/技能库/` | 技能库使用指南 |
-| `../../02 项目记录/研究笔记/行动方案/` | 面向未来的行动方案 |
