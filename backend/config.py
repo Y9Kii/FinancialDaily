@@ -1,18 +1,10 @@
 """Configuration loader."""
-import os
 try:
     import yaml
 except ImportError:
     yaml = None
 from dataclasses import dataclass, field
 from pathlib import Path
-
-
-@dataclass
-class WechatConfig:
-    enabled: bool = False
-    sct_key: str = ""
-    pushplus_token: str = ""
 
 
 @dataclass
@@ -34,7 +26,6 @@ class Config:
     divergence_lookback_4h: int = 20
     divergence_lookback_1d: int = 50
     output_dir: str = "./reports"
-    wechat: WechatConfig = field(default_factory=WechatConfig)
 
 
 def load_config(path: str = "config.yaml") -> Config:
@@ -52,11 +43,5 @@ def load_config(path: str = "config.yaml") -> Config:
     with open(config_path, "r", encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
 
-    wechat_raw = dict(raw.pop("wechat", {}) or {})
-    # 密钥优先从环境变量读取，配置文件里不再存放明文
-    if os.environ.get("SCT_KEY"):
-        wechat_raw["sct_key"] = os.environ["SCT_KEY"]
-    if os.environ.get("PUSHPLUS_TOKEN"):
-        wechat_raw["pushplus_token"] = os.environ["PUSHPLUS_TOKEN"]
-    wechat = WechatConfig(**wechat_raw)
-    return Config(wechat=wechat, **raw)
+    raw.pop("wechat", None)  # 旧版微信推送配置，已废弃
+    return Config(**raw)

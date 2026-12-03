@@ -4,6 +4,18 @@
 
 ---
 
+## [未发布] — 2026-12-03 移除第三方微信推送
+
+### 移除
+- 删除 `WechatConfig` 及 `Config.wechat` 字段，配置加载不再解析 `wechat` 段（旧配置会被忽略，不会报错）
+- 删除 `config.yaml` 中的 `wechat` 段与 `.env.example` 中的 `SCT_KEY` / `PUSHPLUS_TOKEN`
+- 删除归档脚本 `scripts/archive/run_v3_report.py`（依赖已不存在的 `push_wechat`，且含旧 token）
+
+### 说明
+- 后续若接入微信，将走独立 `notify` 模块（企业微信机器人等），不复用第三方中转
+
+---
+
 ## [未发布] — 2026-12-03 目录重组
 
 ### 变更

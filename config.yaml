@@ -15,7 +15,3 @@ volume_ratio_threshold: 1.2
 divergence_lookback_4h: 20
 divergence_lookback_1d: 50
 output_dir: ./reports
-wechat:
-  enabled: false
-  sct_key: ""
-  pushplus_token: ""
