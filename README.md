@@ -1,8 +1,22 @@
 # Financial Daily
 
+![CI](https://github.com/Y9Kii/FinancialDaily/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/python-3.12-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 > 加密币 + 美股量化日报：每天 1 分钟，把 78 个标的压缩成一张按分数排序的交易机会清单。
 
 本地运行，不接交易账户、不下单，**仅供研究参考，不构成投资建议**。
+
+---
+
+## 界面预览
+
+<img src="docs/images/home.png" width="900" alt="首页：市场环境研判与交易纪律" />
+
+<img src="docs/images/opportunities.png" width="900" alt="交易机会：等级、评分与三段止盈" />
+
+<img src="docs/images/news.png" width="900" alt="市场新闻：分类、情感与来源" />
 
 ---
 

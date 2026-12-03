@@ -1,4 +1,4 @@
-﻿import type { PickItem, MarketSnapshot } from "../../shared/types"
+import type { PickItem, MarketSnapshot } from "../../shared/types"
 import type { SentimentData } from "./types"
 
 function analyzeSentiment(picks: PickItem[], ms: MarketSnapshot): SentimentData {
@@ -42,11 +42,11 @@ export function MarketSentiment({ picks, snapshot }: { picks: PickItem[]; snapsh
       <span style={{fontSize:"0.8125rem",fontWeight:650,color:"var(--text)"}}>{"\u5E02\u573A\u73AF\u5883\u7814\u5224"}</span>
     </div>
     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0.625rem"}}>
-      <SentimentItem label="\u5E02\u573A\u65B9\u5411" value={s.directionLabel} color={s.directionColor} />
-      <SentimentItem label="\u4EA4\u6613\u673A\u4F1A" value={`${s.opportunityLevel} (${s.opportunityCount}\u4E2A)`} color={s.opportunityCount>=5?"var(--accent)":s.opportunityCount>=2?"var(--amber)":"var(--text-muted)"} />
-      <SentimentItem label="\u6CE2\u52A8\u7387\u6C34\u5E73" value={`${s.volatilityLevel} (${s.volatilityMedian.toFixed(1)}%)`} color={s.volatilityMedian>5?"var(--red)":s.volatilityMedian>3?"var(--amber)":"var(--accent)"} />
-      <SentimentItem label="BTC \u8D8B\u52BF" value={`${s.btcTrend} (${s.btcChange>=0?"+":""}${s.btcChange.toFixed(1)}%)`} color={s.btcChange>=0?"var(--accent)":"var(--red)"} />
-      <SentimentItem label="\u6050\u60E7\u8D2A\u5A6A" value={snapshot.fear_greed_index.toString()} color={snapshot.fear_greed_index>=60?"var(--accent)":snapshot.fear_greed_index>=35?"var(--amber)":"var(--red)"} span={2} />
+      <SentimentItem label="市场方向" value={s.directionLabel} color={s.directionColor} />
+      <SentimentItem label="交易机会" value={`${s.opportunityLevel} (${s.opportunityCount}个)`} color={s.opportunityCount>=5?"var(--accent)":s.opportunityCount>=2?"var(--amber)":"var(--text-muted)"} />
+      <SentimentItem label="波动率水平" value={`${s.volatilityLevel} (${s.volatilityMedian.toFixed(1)}%)`} color={s.volatilityMedian>5?"var(--red)":s.volatilityMedian>3?"var(--amber)":"var(--accent)"} />
+      <SentimentItem label="BTC 趋势" value={`${s.btcTrend} (${s.btcChange>=0?"+":""}${s.btcChange.toFixed(1)}%)`} color={s.btcChange>=0?"var(--accent)":"var(--red)"} />
+      <SentimentItem label="恐惧贪婪" value={snapshot.fear_greed_index.toString()} color={snapshot.fear_greed_index>=60?"var(--accent)":snapshot.fear_greed_index>=35?"var(--amber)":"var(--red)"} span={2} />
     </div>
   </div>
 }
