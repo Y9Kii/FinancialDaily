@@ -12,8 +12,10 @@ venv/
 # ---- 运行时数据（可重建，不入库）----
 cache/
 reports/
+data/
 *.pkl
 *.pickle
+*.parquet
 
 # ---- 本地配置与密钥 ----
 .env
