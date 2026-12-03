@@ -358,7 +358,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
 
     # Fetch funding rate for EX gate
     funding_rate = None
-    if c.asset_type == "crypto":
+    if c.asset_type == "crypto" and os.environ.get("FD_SKIP_FUNDING") != "1":
         try:
             import urllib.request, json
             pair = c.symbol + "USDT"
