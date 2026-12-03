@@ -54,14 +54,19 @@ def main() -> int:
     ap.add_argument("--every", type=int, default=5)
     ap.add_argument("--limit-dates", type=int, default=0, help="0 表示全部")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--markets", default="", help="逗号分隔，只跑指定市场；空=全部")
+    ap.add_argument("--merge-into", default="", help="把结果合并进已有 parquet（替换同市场行）")
     ap.add_argument("--out", default=str(ROOT / "reports" / "_probe" / "samples_all.parquet"))
     args = ap.parse_args()
 
     from backend.backtest.dataset import DATA_DIR
 
+    want = {m.strip() for m in args.markets.split(",") if m.strip()}
     tasks = []
     for market_dir in sorted(DATA_DIR.iterdir()) if DATA_DIR.exists() else []:
         if not market_dir.is_dir():
+            continue
+        if want and market_dir.name not in want:
             continue
         for sym_dir in sorted(market_dir.iterdir()):
             if sym_dir.is_dir():
@@ -77,8 +82,13 @@ def main() -> int:
                 print(f"  {i}/{len(tasks)} 样本={len(rows)}", flush=True)
 
     df = pd.DataFrame(rows)
-    out = Path(args.out)
+    out = Path(args.merge_into or args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if args.merge_into and out.exists():
+        old = pd.read_parquet(out)
+        keep = old[~old["market"].isin(want)] if want else old.iloc[0:0]
+        df = pd.concat([keep, df], ignore_index=True)
+        print(f"\n合并：保留 {len(keep)} 条旧样本 + 新增 {len(rows)} 条 → 共 {len(df)} 条")
     if not df.empty:
         df.to_parquet(out)
         print("\n=== 按市场/池 ===")
