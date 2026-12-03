@@ -3,6 +3,8 @@
 Called by orchestrator.score_symbol() when market_type == "range".
 Completely independent from trend_score.py ? no cross-imports.
 """
+import os
+
 from .shared import TREND_WEIGHTS, _detail
 from .range import (
     _score_range_structure, _score_range_ema, _score_range_adx, _score_range_mtf,
@@ -88,7 +90,7 @@ def score_indicators(c, ohlcv_data, direction, df_1d, df_4h, tl, sr_result, atr_
     c.total += 3 * TREND_WEIGHTS[tier_map["D3_corr"]]
 
     funding_rate = None
-    if c.asset_type == "crypto":
+    if c.asset_type == "crypto" and os.environ.get("FD_SKIP_FUNDING") != "1":
         try:
             import urllib.request, json
             pair = c.symbol + "USDT"
