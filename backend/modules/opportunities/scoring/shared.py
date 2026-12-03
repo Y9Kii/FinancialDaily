@@ -91,6 +91,26 @@ EX_CONDITIONS = {
     "EXTREME_RSI": "RSI(14d) < 15 or > 85",
 }
 
+# 分市场 × 分池的等级阈值（2026-12-03 用 12,437 条回测样本校准）
+# 目标：SSS = 前 1%、SS = 前 5%、S = 前 20%（累计口径）
+# 各市场独立排名，不跨市场比较；样本外会有漂移，需季度重校准
+GRADE_THRESHOLDS = {
+    "crypto": {
+        "trend": {"SSS": 140.2, "SS": 134.2, "S": 125.0, "A": 114.5, "B": 99.7},
+        "range": {"SSS": 106.4, "SS": 95.6, "S": 84.4, "A": 74.6, "B": 61.1},
+    },
+    "us": {
+        "trend": {"SSS": 138.8, "SS": 131.4, "S": 122.5, "A": 112.3, "B": 97.9},
+        "range": {"SSS": 104.2, "SS": 96.9, "S": 87.3, "A": 77.0, "B": 64.2},
+    },
+    "cn": {
+        "trend": {"SSS": 138.4, "SS": 130.4, "S": 121.2, "A": 109.7, "B": 92.6},
+        "range": {"SSS": 105.1, "SS": 98.2, "S": 88.3, "A": 77.2, "B": 65.6},
+    },
+}
+DEFAULT_MARKET = "crypto"
+
+
 @dataclass
 class IndicatorDetail:
     name: str; label: str; category: str
@@ -112,7 +132,8 @@ class TradeTypeInfo:
 
 @dataclass
 class Scorecard:
-    symbol: str; asset_type: str; price: float = 0; change_24h: float = 0
+    symbol: str; asset_type: str; market: str = DEFAULT_MARKET
+    price: float = 0; change_24h: float = 0
     direction: str = "wait"; cycle_label: str = ""
     total: float = 0; total_raw: float = 0
     trade_type: Optional[TradeTypeInfo] = None
@@ -136,25 +157,20 @@ def _detail(name, label, category, score, max_s, rationale=""):
                            score_0_100=round(score, 1), max_score=int(max_s), rationale=rationale)
 
 
-def _compute_final_grade(total_score, market_type="trend"):
-    """Map tier-weighted total to grade. Unbounded input, threshold-based output.
-    market_type="trend" uses trend-market thresholds (calibrated for TREND_WEIGHTS).
-    market_type="range" uses range-market thresholds (calibrated for RANGE_WEIGHTS).
+def _compute_final_grade(total_score, market_type="trend", market=DEFAULT_MARKET):
+    """按「市场 × 池」查阈值映射等级。
+
+    阈值来源：2026-12-03 用 12,437 条回测样本按分位数校准
+    （SSS=前1%、SS=前5%、S=前20%，累计口径）。各市场独立，不跨市场比较。
     """
-    if market_type == "range":
-        if total_score >= 118:   return "SSS"
-        elif total_score >= 108:  return "SS"
-        elif total_score >= 95:   return "S"
-        elif total_score >= 75:   return "A"
-        elif total_score >= 48:   return "B"
-        else:                    return "C"
-    else:
-        if total_score >= 117:    return "SSS"
-        elif total_score >= 113:   return "SS"
-        elif total_score >= 106:   return "S"
-        elif total_score >= 90:    return "A"
-        elif total_score >= 60:    return "B"
-        else:                     return "C"
+    market_table = GRADE_THRESHOLDS.get(market, GRADE_THRESHOLDS[DEFAULT_MARKET])
+    t = market_table.get(market_type, market_table["trend"])
+    if total_score >= t["SSS"]: return "SSS"
+    if total_score >= t["SS"]: return "SS"
+    if total_score >= t["S"]: return "S"
+    if total_score >= t["A"]: return "A"
+    if total_score >= t["B"]: return "B"
+    return "C"
 
 
 def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h, vol_4h="normal", vol_1h="normal", dir_1d=None, dir_1h=None):
