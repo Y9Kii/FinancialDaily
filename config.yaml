@@ -16,6 +16,6 @@ divergence_lookback_4h: 20
 divergence_lookback_1d: 50
 output_dir: ./reports
 wechat:
-  enabled: true
-  sct_key: "SCT384614TIqIvRd13ICkHZIVPDlLq0Xiw"
-  pushplus_token: "350772e75f71407cb61ad767bc71330f"
+  enabled: false
+  sct_key: ""
+  pushplus_token: ""
