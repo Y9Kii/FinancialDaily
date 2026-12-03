@@ -55,6 +55,7 @@ def main() -> int:
     ap.add_argument("--limit-dates", type=int, default=0, help="0 表示全部")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--markets", default="", help="逗号分隔，只跑指定市场；空=全部")
+    ap.add_argument("--max-per-market", type=int, default=0, help="每个市场最多取多少标的（0=全部）")
     ap.add_argument("--merge-into", default="", help="把结果合并进已有 parquet（替换同市场行）")
     ap.add_argument("--out", default=str(ROOT / "reports" / "_probe" / "samples_all.parquet"))
     args = ap.parse_args()
@@ -68,9 +69,11 @@ def main() -> int:
             continue
         if want and market_dir.name not in want:
             continue
-        for sym_dir in sorted(market_dir.iterdir()):
-            if sym_dir.is_dir():
-                tasks.append((market_dir.name, sym_dir.name, args.every, args.limit_dates))
+        sym_dirs = [d for d in sorted(market_dir.iterdir()) if d.is_dir()]
+        if args.max_per_market:
+            sym_dirs = sym_dirs[: args.max_per_market]
+        for sym_dir in sym_dirs:
+            tasks.append((market_dir.name, sym_dir.name, args.every, args.limit_dates))
 
     print(f"标的数={len(tasks)} every={args.every} workers={args.workers}", flush=True)
     t0 = time.time()
