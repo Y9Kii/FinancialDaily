@@ -1,0 +1,18 @@
+# ---- 核心运行时 ----
+pandas>=2.0
+numpy>=1.26
+PyYAML>=6.0
+
+# ---- Web 服务 ----
+fastapi>=0.110
+uvicorn[standard]>=0.29
+
+# ---- 定时任务（backend/scheduler.py，当前未启用）----
+APScheduler>=3.10
+
+# ---- 可选：新闻 AI 翻译与分类（缺失时自动降级到 Google / 原文）----
+zhipuai>=2.1
+deep-translator>=1.11
+
+# ---- 测试 ----
+pytest>=8.0

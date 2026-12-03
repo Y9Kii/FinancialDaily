@@ -38,6 +38,10 @@ class Config:
 
 def load_config(path: str = "config.yaml") -> Config:
     """Load configuration from YAML file."""
+    if yaml is None:
+        raise RuntimeError(
+            "缺少 PyYAML，无法解析配置文件。请先执行: python -m pip install -r requirements.txt"
+        )
     config_path = Path(path)
     if not config_path.exists():
         config_path = Path(__file__).parent.parent / path

@@ -326,13 +326,6 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
         reward = abs(tl.partial_tp2 - tl.entry_price)
         if risk > 0:
             tl.rr_tp2 = round(reward / risk, 2)
-
-    # Recalculate RR from actual stop + TP2 if fallback set rr_tp2=0
-    if tl.rr_tp2 == 0 and tl.partial_tp2 is not None and tl.partial_tp2 > 0:
-        risk = abs(tl.entry_price - tl.stop_loss)
-        reward = abs(tl.partial_tp2 - tl.entry_price)
-        if risk > 0:
-            tl.rr_tp2 = round(reward / risk, 2)
     tl.partial_tp2_rationale = f"Structure 50% @ {best_tp2_label}" if best_tp2_label else "Structure 50%"
 
     tl.take_profit = best_tp3 if best_tp3 else (best_tp2 if best_tp2 else (round(tl.entry_price + atr_val * 5, 4) if direction == "long" else round(tl.entry_price - atr_val * 5, 4)))

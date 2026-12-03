@@ -49,21 +49,14 @@ range_results = pools["range"]
 
 today = datetime.now().strftime("%Y-%m-%d")
 btc = prices.get("BTC", {}); eth = prices.get("ETH", {})
-# Dynamic Fear & Greed: use BTC 50-day MA deviation as proxy
+# 恐惧贪婪代理：BTC 相对 50 日均线的偏离度（不是 alternative.me 的真实指数）
 fg = 50
-btc_df_fg = crypto_data.get("BTC", {}).get("1d")
-if btc_df_fg is not None and len(btc_df_fg) >= 50:
-    try:
-        ma50 = float(btc_df_fg["close"].rolling(50).mean().iloc[-1])
-        price = float(btc_df_fg["close"].iloc[-1])
-        deviation = (price / ma50 - 1) * 100
-        fg = min(100, max(0, int(50 + deviation * 5)))
-    except:
-        pass
 btc_df = crypto_data.get("BTC", {}).get("1d")
 if btc_df is not None and len(btc_df) >= 50:
-    ma50 = btc_df["close"].rolling(50).mean().iloc[-1]
-    fg = min(100, max(0, int(50 + (btc_df["close"].iloc[-1] / ma50 - 1) * 200)))
+    ma50 = float(btc_df["close"].rolling(50).mean().iloc[-1])
+    if ma50 > 0:
+        deviation = float(btc_df["close"].iloc[-1]) / ma50 - 1
+        fg = min(100, max(0, int(50 + deviation * 200)))
 
 def _make_pick(r, rank):
     return {"rank":rank,"symbol":r.symbol,"asset_type":r.asset_type,"price":r.price,"change_24h":r.change_24h,"score":r.total,"direction":r.direction,"cycle_label":r.cycle_label or "","rsi":{"1h":None,"4h":None,"1d":None},"ema_alignment":{"4h":"neutral","1d":"neutral"},"atr_pct":0,"has_divergence":"none","signals":r.signals,"warnings":r.warnings,"details":[{"name":d.name,"label":d.label,"score":d.score_0_100,"rationale":d.rationale} for d in r.details],"trade_type":{"trend_mode":r.trade_type.trend_mode,"entry_mode":r.trade_type.entry_mode,"risk_grade":r.trade_type.risk_grade,"position_pct":r.trade_type.position_pct,"rr_multiplier":r.trade_type.rr_multiplier} if r.trade_type else None,"risk_tags":r.risk_tags,"ex_tags":r.ex_tags,"score_raw":r.total_raw,"trade_logic":r.trade_logic,"bear_case":r.bear_case,"invalidation":r.invalidation,"trade_levels":{"entry_price":r.trade_levels.entry_price,"stop_loss":r.trade_levels.stop_loss,"take_profit":r.trade_levels.take_profit,"entry_cycle":r.trade_levels.entry_cycle,"entry_rationale":r.trade_levels.entry_rationale,"stop_rationale":r.trade_levels.stop_rationale,"target_rationale":r.trade_levels.target_rationale,"partial_tp_enabled":r.trade_levels.partial_tp_enabled,"partial_tp1":r.trade_levels.partial_tp1,"partial_tp1_ratio":r.trade_levels.partial_tp1_ratio,"partial_tp1_rationale":r.trade_levels.partial_tp1_rationale,"partial_tp2":r.trade_levels.partial_tp2,"move_stop_to_entry":r.trade_levels.move_stop_to_entry,"rr_tp2":r.trade_levels.rr_tp2} if r.trade_levels else None}

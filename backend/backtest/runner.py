@@ -3,7 +3,7 @@ import sys, os, time
 from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from backend.fetcher.binance import DYNAMIC_SYMBOL_MAP, fetch_all_data as fc, fetch_current_prices
+from backend.fetcher.multi_crypto import get_dynamic_symbol_map, fetch_all_data as fc, fetch_current_prices
 from backend.fetcher.bybit_stocks import fetch_all_data as fs, STOCK_SWAP_MAP
 from backend.modules.opportunities.scoring import run_screening
 from backend.config import load_config
@@ -17,7 +17,7 @@ def run_multi_period_backtest(n_periods: int = 10, top_k: int = 5):
     simulating what the system would have recommended at past points.
     """
     config = load_config()
-    symbols = list(DYNAMIC_SYMBOL_MAP.keys())[:15]
+    symbols = list(get_dynamic_symbol_map().keys())[:15]
     stock_symbols = list(STOCK_SWAP_MAP.keys())[:10]
     tfs = ["1h", "4h", "1d"]
     
@@ -39,8 +39,8 @@ def run_multi_period_backtest(n_periods: int = 10, top_k: int = 5):
     record = {"dates": [], "top_symbols": [], "equity": [100.0], "metrics": None}
     
     # Current snapshot
-    current_results = run_screening(crypto_data, stock_data, prices, config)
-    current_top = current_results[:top_k]
+    pools = run_screening(crypto_data, stock_data, prices, config)
+    current_top = (pools["trend"] + pools["range"])[:top_k]
     record["dates"].append("today")
     record["top_symbols"].append([r.symbol for r in current_top])
     
@@ -81,8 +81,8 @@ def run_multi_period_backtest(n_periods: int = 10, top_k: int = 5):
                 trimmed_prices[sym] = {"price": float(df["close"].iloc[-1]), "change_24h": 0}
         
         try:
-            results = run_screening(trimmed_crypto, trimmed_stocks, trimmed_prices, config)
-            top = results[:top_k]
+            pools = run_screening(trimmed_crypto, trimmed_stocks, trimmed_prices, config)
+            top = (pools["trend"] + pools["range"])[:top_k]
             
             if period == 1 and current_top:
                 pnl_sum = 0.0

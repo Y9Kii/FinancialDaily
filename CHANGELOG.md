@@ -1,0 +1,111 @@
+# Changelog
+
+本文件只记录**对外可见的行为变化**。逐版本的详细设计论证见 `docs/PROGRESS.md` 与 `docs/history/`。
+
+---
+
+## [未发布] — 2026-12-02 项目整理
+
+### 变更
+- 目录分层：一次性修补脚本移入 `scripts/archive/`，历史文档移入 `docs/archive/`
+- 入口重命名：`run_v3_report_no_push.py` → `run_daily_report.py`；`start_daily.bat` → `start.bat`；`手动跑日报.bat` → `run_report.bat`
+- 删除失效脚本：`run.bat`、`run_daily.bat`（指向已不存在的 `main.py` / `run_daily.py`）
+- 删除失效跳转页：`open_app.html`、`open-daily.html`（指向旧端口 5173）
+- 新增：`AGENTS.md`、`README.md`（重写）、`requirements.txt`、`.env.example`、`scripts/smoke_test.py`、`docs/README.md`
+- 端口：前端从 5173 固定为 **5300** 并启用 `strictPort`（避免与其他项目端口冲突后静默漂移）
+- 修复：`startup.bat` 后端端口 8765 → 8766（与 Vite 代理一致）
+- 修复：`bybit_stocks.py` 缓存目录由绝对路径改为基于 `__file__` 推导
+- `.gitignore` 补全：`cache/`、`reports/`、`*.pkl`、`.pytest_cache/`、`.env`
+
+### 修复
+- **跨天显示「暂无数据」**：`/api/report` 不带日期时，若今日报告尚未生成，自动回退到 `reports/` 下最近一份；`/api/status` 新增 `report_date` 与 `stale` 字段。此前每天 00:00–08:00 页面必然空白。
+
+---
+
+## [v10.4] — 2026-08-04（工作区完成，未发版）
+
+### 新增
+- 趋势市 / 震荡市**双池拆分**：`scoring/trend/` 与 `scoring/range/` 各自 11 个模块，互不依赖
+- `run_screening()` 返回 `{"trend": [...], "range": [...]}`，日报新增 `trend_picks` / `range_picks`
+- 震荡市独立权重表 `RANGE_TIER` 与阈值（118/108/95/75/48）
+
+---
+
+## [v10.3] — 2026-08-04
+
+- 预算制改为**权重制**：S×2.5 / A×2.0 / B×1.0 / C×0.5
+- `detect_market_state()` 五维统一诊断（方向/趋势强度/波动率/象限/置信度）
+- `detect_direction()` 三信号投票（突破+趋势+结构），无方向比例 43% → 0%
+- 三层五周期：环境(1D+4H) / 交易(1H) / 入场(15M+5M)，1D 冲突优先 ×0.7
+- 自适应 RSI 阈值（5 档，基于 104 样本回测）
+- 并行评分：59s → 37s
+- 等级阈值：SSS≥117 / SS≥113 / S≥106 / A≥90 / B≥60
+
+## [v10.2] — 2026-07-29
+
+- 预算制评分（S=80 / A=40 / B=30 / C=20，合计 170）
+- 修复 fallback 止损后 R:R 未重算导致的 11 个标的 C3=0
+- 等级阈值校准为 118/110/102/90/60，抑制 SSS 通胀
+- 评分理由（rationale）全面汉化
+
+## [v10.1] — 2026-07-29
+
+- 新闻管线重排：抓取 → 分类 → 排序 → 只翻译 Top N，82s → 18s（缓存命中 2s）
+- 接入智谱 GLM-4-Flash，失败回退 Google 翻译
+- 前端：PickCard 重写、TPBar 三段止盈条、DetailModal 三 Tab、等级渐变
+- 修复双重翻译与 `scheduler.py` 旧 import 路径
+
+## [v10.0] — 2026-07-28
+
+- 评分从 A–E 功能分类改为 **S/A/B/C/EX 优先级分层**，取消 100 分上限
+- EX 硬门控改为软标记（只提示不淘汰）
+- 新增 B5 影线质量、B6 EMA 回踩；止损有效性并入 R:R
+
+## [v9.1] — 2026-07-28
+
+- 三层模块架构：骨架（`backend/api` + `frontend`）/ 功能模块 / 模块内部实现
+- `opportunities/`、`news/`、`home/` 并列，删除旧 `backend/scoring`、`backend/analysis`
+
+## [v9.0] — 2026-07-28
+
+- 数据源收敛为 OKX 独占（加密）+ Bybit（美股），ThreadPool×5 并发
+- 文档大清理，保留 ADR 与设计规格
+- Windows 计划任务每日 08:00 生成
+
+## [v8.3] — 2026-07-28
+
+- 结构止损定稿：P1 最近有效结构位，强制不退回非结构止损
+- R:R < 1.5 直接拒绝该标的
+
+## [v8.2] — 2026-07-27
+
+- 多源降级链：OKX → CoinGecko → 缓存
+- 批量报价，24h 涨跌幅改由 `open24h` 推算
+
+## [v8.1] — 2026-07-27
+
+- 三段止盈（35%@1.5R / 50%结构位 / 15%远目标）+ 保本移损
+- SL 与 TP2 跨周期对称配对，取最优 R:R
+- 仓位随止损宽度反向缩放
+
+## [v8.0] — 2026-07-26
+
+- S/R 区域重构：交互周期（接近→接触→反应→尊重）替代 K 线重叠
+- 区域翻转、多周期融合、ATR 定宽、僵尸区域淘汰
+
+## [v7.2] — 2026-07-26
+
+- 市场结构判定加严（≥2 组摆动 + 主导率 ≥60%）
+- 引入 regime 检测、成本调整后 R:R、24h 缓存、HTML 导出
+
+## [v7.1] — 2026-07-25
+
+- 17 项指标 + 多周期加权 + 16 种交易类型 + 软门控
+
+## [v7.0] — 2026-07-25
+
+- 前端模块化：侧边栏 + 首页 / 新闻 / 交易机会三模块
+
+## [v6.x] — 2026-07-24 及更早
+
+- 单文件脚本起步：CoinGecko 抓取 + RSI/EMA 筛选 + HTML 日报

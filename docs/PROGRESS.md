@@ -1,19 +1,23 @@
 # Financial Daily -- Project Progress
 
-> v10.3 | 2026-08-04 | Budget-based tier scoring (S=80,A=40,B=30,C=20) + Chinese rationales + grade calibration
+> v10.4 | 2026-08-04 | 趋势/震荡双池拆分；2026-12-02 完成目录整理与文档校准
 
 ---
 
 ## Quick Recovery
 
 ```
-Project:  C:\Users\14117\FinancialDaily
+Project:  C:\Users\14117\Desktop\FinancialDaily
 Python:   C:\Users\14117\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe
-Backend:  python -m uvicorn backend.main:app --host 0.0.0.0 --port 8766
-Frontend: .\node_modules\.bin\vite.cmd --host 0.0.0.0 --port 5173 (from frontend/)
-Generate: python run_v3_report_no_push.py
-Open:     http://localhost:5173
+Backend:  python -m uvicorn backend.main:app --host 127.0.0.1 --port 8766
+Frontend: .\node_modules\.bin\vite.cmd --host 127.0.0.1 --port 5300  (from frontend/)
+Generate: python run_daily_report.py
+Smoke:    python scripts/smoke_test.py
+Open:     http://localhost:5300
 ```
+
+> 现行规范以 `README.md` / `AGENTS.md` / `docs/ARCHITECTURE.md` / `docs/DOMAIN.md` / `CHANGELOG.md` 为准。
+> 本文件是 **v7–v10 的过程记录与待办**，保留历史原貌，不作为规范。
 
 ---
 
@@ -94,7 +98,7 @@ Open:     http://localhost:5173
 
 ## v10.0: Tier-Weighted Scoring System (S/A/B/C/EX)
 
-- [x] **Architecture restructure**: A-E category weights Â¡Ãº S/A/B/C priority tiers (ÃÂ2.0/1.5/1.0/0.5)
+- [x] **Architecture restructure**: A-E 功能分类 → S/A/B/C 优先级分层（×2.0/1.5/1.0/0.5）
 - [x] **EX hard gates**: 5 red-flag conditions (RR/Vol/ADX/Funding/RSI), mark but don't eliminate
 - [x] **Unbounded scoring**: removed 100-point cap, tier-weighted accumulation
 - [x] **New indicators**: B5 Wick Quality (Pin Bar detection), B6 EMA Bounce (multi-EMA touch)
@@ -133,8 +137,6 @@ Open:     http://localhost:5173
 - [x] **CSS additions**: ex-badge, tag-ex, tag-risk, tp-bar-* full style set
 - [x] **Backward compatible**: resolveIndicatorMeta() falls back to hardcoded INDICATOR_META when backend lacks category/max_score fields
 - [x] **TypeScript**: zero compilation errors
-### v10.2: Budget-Based Scoring + RR Fix (completed)
-
 ### v10.3: Speed + Scoring Overhaul (completed 2026-08-04)
 
 #### Speed Optimization

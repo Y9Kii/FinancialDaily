@@ -25,7 +25,7 @@ def run_walk_forward(
     
     Returns: metrics dict, trade log
     """
-    from backend.fetcher.binance import DYNAMIC_SYMBOL_MAP, fetch_all_data as fc, fetch_current_prices
+    from backend.fetcher.multi_crypto import get_dynamic_symbol_map, fetch_all_data as fc, fetch_current_prices
     from backend.fetcher.bybit_stocks import fetch_all_data as fs, STOCK_SWAP_MAP
     from backend.modules.opportunities.scoring import run_screening, score_symbol
     from backend.config import load_config
@@ -33,7 +33,7 @@ def run_walk_forward(
     config = load_config()
     
     if not symbols:
-        symbols = list(DYNAMIC_SYMBOL_MAP.keys())[:15]
+        symbols = list(get_dynamic_symbol_map().keys())[:15]
     if not stock_symbols:
         stock_symbols = list(STOCK_SWAP_MAP.keys())[:10]
     
@@ -88,10 +88,10 @@ def run_walk_forward(
                     prices[sym] = {"price": float(df["close"].iloc[-1]), "change_24h": 0}
             
             # Score all symbols
-            results = run_screening(crypto_data, stock_data, prices, config)
+            pools = run_screening(crypto_data, stock_data, prices, config)
             
-            # Take top K picks
-            picks = results[:top_k]
+            # Take top K picks（趋势池 + 震荡池合并排序）
+            picks = (pools["trend"] + pools["range"])[:top_k]
             
             # Simulate trades for this window
             for pick in picks:

@@ -1,6 +1,6 @@
 import pandas as pd
 import numpy as np
-from backend.analysis.indicators import calc_rsi, calc_ema, check_ema_alignment
+from backend.modules.opportunities.indicators import calc_rsi, calc_ema, check_ema_alignment
 
 
 def test_calc_rsi_all_gains_returns_100():
