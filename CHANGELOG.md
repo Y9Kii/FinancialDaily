@@ -4,6 +4,19 @@
 
 ---
 
+## [未发布] — 2026-12-03 公开仓库展示层
+
+### 新增
+- README 增加 3 张界面截图（`docs/images/`）与 CI / Python / License 徽章
+- 新增 **MIT LICENSE**
+- 新增 GitHub Actions CI（导入冒烟 + `pytest`）
+
+### 修复
+- 首页「市场环境研判」5 个标签显示为 `\uXXXX` 转义码（JSX 属性里误用了转义序列）
+- 支持 `?m=home|news|opportunities` 深链，刷新后保持当前模块
+
+---
+
 ## [未发布] — 2026-12-03 可移植性改造（公开前）
 
 ### 变更

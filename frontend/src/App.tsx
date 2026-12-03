@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, createContext, useContext } from "react"
+import { useState, useEffect, createContext, useContext } from "react"
 import { motion } from "framer-motion"
 import type { ReportData } from "./shared/types"
 import { ErrorBoundary } from "./shared/ErrorBoundary"
@@ -85,8 +85,18 @@ export default function App() {
   const [report, setReport] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
-  const [activeModule, setActiveModule] = useState("home")
+  // 支持 ?m=home|news|opportunities 深链，刷新后停留在当前模块
+  const [activeModule, setActiveModule] = useState(() =>
+    new URLSearchParams(window.location.search).get("m") || "home"
+  )
   const [sidebarOpen, setSidebarOpen] = useState(true)
+
+  const selectModule = (id: string) => {
+    setActiveModule(id)
+    const url = new URL(window.location.href)
+    url.searchParams.set("m", id)
+    window.history.replaceState(null, "", url)
+  }
 
   useEffect(() => {
     // Cache-bust: add timestamp to prevent browser from serving stale response
@@ -105,7 +115,7 @@ export default function App() {
   return <ErrorBoundary>
     <ReportContext.Provider value={report}>
       <div style={{ display: "flex", minHeight: "100vh" }}>
-        <Sidebar active={activeModule} collapsed={!sidebarOpen} onSelect={setActiveModule} onToggle={() => setSidebarOpen(!sidebarOpen)} />
+        <Sidebar active={activeModule} collapsed={!sidebarOpen} onSelect={selectModule} onToggle={() => setSidebarOpen(!sidebarOpen)} />
         <main style={{ flex: 1, padding: "0 1.5rem 2rem", minWidth: 0, overflowY: "auto" }}>
           {ActiveComponent && <ActiveComponent report={report} />}
           <div style={{ textAlign: "center", padding: "2rem 0 0.5rem", fontSize: "0.6875rem", color: "var(--text-muted)", borderTop: "1px solid var(--border)", marginTop: "2rem", fontWeight: 450 }}>
