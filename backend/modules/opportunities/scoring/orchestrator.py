@@ -18,8 +18,9 @@ import pandas as pd
 import numpy as np
 import time
 
-def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
+def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50, market=None):
     c = Scorecard(symbol=symbol, asset_type=asset_type)
+    c.market = market or ("crypto" if asset_type == "crypto" else "us")
     p = prices.get(symbol, {})
     c.price = p.get("price", 0)
     c.change_24h = p.get("change_24h", 0)
@@ -400,7 +401,7 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50):
         except Exception:
             pass
 
-    c.trade_type.risk_grade = _compute_final_grade(c.total, market_type)
+    c.trade_type.risk_grade = _compute_final_grade(c.total, market_type, c.market)
     c.cycle_label += f" ({c.trade_type.risk_grade})"
 
     if atr_pct > 7:
@@ -530,7 +531,8 @@ def run_screening(crypto_data, stock_data, prices, config):
         if not tf_data:
             continue
         at = "stock" if sym in stock_data else "crypto"
-        sc = score_symbol(sym, at, tf_data, prices, btc_change, fg)
+        market = "us" if at == "stock" else "crypto"
+        sc = score_symbol(sym, at, tf_data, prices, btc_change, fg, market=market)
         if sc is None:
             continue
         results.append(sc)
