@@ -1,0 +1,7 @@
+# 统一换行：Windows 脚本必须 CRLF，否则 cmd 解析会错乱
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh  text eol=lf
+*.py  text eol=lf
+*.md  text eol=lf

@@ -1,0 +1,17 @@
+coin_list: [BTC, ETH, BNB, SOL, XRP, ADA, DOGE, AVAX, DOT, LINK, UNI, LTC, ATOM, NEAR, OP, ARB, APT, SUI, MATIC, SHIB]
+stock_token_list: [GOOGLUSDT, AMDUSDT, AAPLUSDT, NVDAUSDT, TSLAUSDT, AMZNUSDT, MSFTUSDT, METAUSDT, NFLXUSDT, JPMUSDT, BABAUSDT, COINUSDT]
+stock_list: [AAPL, NVDA, MSFT, TSLA, GOOGL, AMZN, META, AMD, NFLX, COIN, SQ, JPM]
+timeframes: [5m, 15m, 1h, 4h, 1d]
+rsi_period: 14
+rsi_overbought: 70
+rsi_oversold: 30
+ema_periods: [21, 55, 100, 200]
+atr_period: 14
+atr_min_pct: 0.5
+atr_max_pct: 8.0
+wick_threshold: 0.6
+wick_max_ratio: 0.15
+volume_ratio_threshold: 1.2
+divergence_lookback_4h: 20
+divergence_lookback_1d: 50
+output_dir: ./reports
