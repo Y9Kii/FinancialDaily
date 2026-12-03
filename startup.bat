@@ -2,7 +2,7 @@
 REM Financial Daily - Startup Script
 REM Runs at login: generates report, starts servers, opens browser
 
-set DEST=C:\Users\14117\Desktop\FinancialDaily
+set DEST=C:\Users\14117\Desktop\FinancialDaily\01 正式应用\financial-daily
 set PYTHON=C:\Users\14117\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe
 
 cd /d %DEST%

@@ -1,13 +1,13 @@
 # Changelog
 
-本文件只记录**对外可见的行为变化**。逐版本的详细设计论证见 `docs/PROGRESS.md` 与 `docs/history/`。
+本文件只记录**对外可见的行为变化**。详细设计论证见 `../../02 项目记录/当前进度与交接/` 与 `../../02 项目记录/历史记录/`。
 
 ---
 
 ## [未发布] — 2026-12-02 项目整理
 
 ### 变更
-- 目录分层：一次性修补脚本移入 `scripts/archive/`，历史文档移入 `docs/archive/`
+- 目录分层：一次性修补脚本移入 `scripts/archive/`
 - 入口重命名：`run_v3_report_no_push.py` → `run_daily_report.py`；`start_daily.bat` → `start.bat`；`手动跑日报.bat` → `run_report.bat`
 - 删除失效脚本：`run.bat`、`run_daily.bat`（指向已不存在的 `main.py` / `run_daily.py`）
 - 删除失效跳转页：`open_app.html`、`open-daily.html`（指向旧端口 5173）

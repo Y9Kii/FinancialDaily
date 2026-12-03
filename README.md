@@ -165,7 +165,7 @@ FinancialDaily/
 | `AGENTS.md` | 协作与开发约定（改代码前必读） |
 | `docs/ARCHITECTURE.md` | 分层架构、数据流、评分与交易计划 |
 | `docs/DOMAIN.md` | 领域术语表 |
-| `docs/PROGRESS.md` | 版本演进与待办 |
+| `../../02 项目记录/当前进度与交接/` | 版本演进与待办 |
 | `CHANGELOG.md` | 精简版本历史 |
 | `docs/adr/` | 架构决策记录 |
 
