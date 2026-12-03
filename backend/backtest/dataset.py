@@ -170,6 +170,9 @@ class BaoStockSession:
         self._ok = False
 
     def __enter__(self):
+        import socket
+
+        socket.setdefaulttimeout(20)  # BaoStock 无超时参数，靠全局 socket 超时兜底
         r = self.bs.login()
         self._ok = r.error_code == "0"
         return self
