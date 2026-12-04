@@ -101,8 +101,8 @@ EX_CONDITIONS = {
 # 各市场独立排名，不跨市场比较；样本外会有漂移，需季度重校准
 GRADE_THRESHOLDS = {
     "crypto": {
-        "trend": {"SSS": 140.2, "SS": 134.2, "S": 125.0, "A": 114.5, "B": 99.7},
-        "range": {"SSS": 106.4, "SS": 95.6, "S": 84.4, "A": 74.6, "B": 61.1},
+        "trend": {"SSS": 143.9, "SS": 137.0, "S": 128.2, "A": 117.6, "B": 102.3},
+        "range": {"SSS": 102.9, "SS": 93.8, "S": 83.8, "A": 72.9, "B": 60.2},
     },
     "us": {
         "trend": {"SSS": 138.8, "SS": 131.4, "S": 122.5, "A": 112.3, "B": 97.9},
@@ -163,12 +163,14 @@ def _detail(name, label, category, score, max_s, rationale=""):
                            score_0_100=round(score, 1), max_score=int(max_s), rationale=rationale)
 
 
-def _compute_final_grade(total_score, market_type="trend", market=DEFAULT_MARKET, scheme="model"):
+def _compute_final_grade(total_score, market_type="trend", market=DEFAULT_MARKET, scheme=None):
     """按「市场 × 池」查阈值映射等级。
 
-    scheme="model"：用回测拟合的模型评分阈值（2026-12-04 起默认）
-    scheme="hand" ：旧的手工加权阈值，仅作回退
+    scheme=None 时按 SCORING_SCHEME 自动选择；
+    "model" 用回测拟合的模型阈值，"hand" 用旧的手工加权阈值。
     """
+    if scheme is None:
+        scheme = SCORING_SCHEME.get(market, "model")
     table = MODEL_GRADE_THRESHOLDS if scheme == "model" else GRADE_THRESHOLDS
     market_table = table.get(market, table[DEFAULT_MARKET])
     t = market_table.get(market_type, market_table["trend"])
@@ -178,6 +180,23 @@ def _compute_final_grade(total_score, market_type="trend", market=DEFAULT_MARKET
     if total_score >= t["A"]: return "A"
     if total_score >= t["B"]: return "B"
     return "C"
+
+
+# 每个市场用哪种评分：A 股/美股有足够样本且前推检验通过；加密样本短、系数不稳，保持手工
+SCORING_SCHEME = {"cn": "model", "us": "model", "crypto": "hand"}
+
+
+def display_score(total, market=DEFAULT_MARKET, pool="trend", scheme=None):
+    """把总分线性映射到 0–100，用于界面展示（不影响评级）。"""
+    if scheme is None:
+        scheme = SCORING_SCHEME.get(market, "model")
+    table = MODEL_GRADE_THRESHOLDS if scheme == "model" else GRADE_THRESHOLDS
+    mt = table.get(market, table[DEFAULT_MARKET])
+    t = mt.get(pool, mt["trend"])
+    lo, hi = t["B"], t["SSS"]
+    if hi <= lo:
+        return 0.0
+    return round(max(0.0, min(100.0, (total - lo) / (hi - lo) * 100)), 1)
 
 
 def model_total(details, market=DEFAULT_MARKET):

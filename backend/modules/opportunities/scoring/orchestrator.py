@@ -1,7 +1,7 @@
 """Main scoring orchestrator: score_symbol() and run_screening()."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from backend.modules.opportunities.scoring.shared import Scorecard, TradeLevels, TradeTypeInfo, IndicatorDetail, TIER, TREND_WEIGHTS, TREND_TIER, RANGE_TIER, INDICATOR_BUDGET, EX_CONDITIONS, _detail, _compute_final_grade, _detect_trade_type, model_total, model_display_score
+from backend.modules.opportunities.scoring.shared import Scorecard, TradeLevels, TradeTypeInfo, IndicatorDetail, TIER, TREND_WEIGHTS, TREND_TIER, RANGE_TIER, INDICATOR_BUDGET, EX_CONDITIONS, _detail, _compute_final_grade, _detect_trade_type, model_total, display_score, SCORING_SCHEME
 from backend.modules.opportunities.scoring.context import _score_context_funding, _score_context_btc, _score_context_fear_greed
 from backend.modules.opportunities.scoring.narratives import _generate_trade_logic, _generate_bear_case, _generate_invalidation
 from backend.modules.opportunities.scoring.sl_tp import _detect_effective_ema, _ema_alignment_score, _structure_sequence_score
@@ -401,12 +401,14 @@ def score_symbol(symbol, asset_type, ohlcv_data, prices, btc_change=0, fg=50, ma
         except Exception:
             pass
 
-    # 模型评分：手工加权总分保留为 total_hand，排序与评级改用模型总分
-    c.total_hand = c.total
-    c.total = model_total(c.details, c.market)
-    c.score_display = model_display_score(c.total, c.market, market_type)
+    # 按市场选择评分方式：A 股/美股用模型权重，加密保持手工加权
+    scheme = SCORING_SCHEME.get(c.market, "model")
+    if scheme == "model":
+        c.total_hand = c.total
+        c.total = model_total(c.details, c.market)
+    c.score_display = display_score(c.total, c.market, market_type, scheme)
 
-    c.trade_type.risk_grade = _compute_final_grade(c.total, market_type, c.market, scheme="model")
+    c.trade_type.risk_grade = _compute_final_grade(c.total, market_type, c.market, scheme=scheme)
     c.cycle_label += f" ({c.trade_type.risk_grade})"
 
     if atr_pct > 7:

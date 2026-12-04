@@ -179,7 +179,10 @@ model_total = Σ(指标得分 × 该市场权重) + 截距
 
 权重来自 17,881 条回测样本的岭回归（目标为缩尾 R 倍数），见 `scoring/model_weights.py`（由 `scripts/build_model_weights.py` 生成，勿手改）。手工加权总分保留在 `Scorecard.total_hand` 中，仅作对照。
 
-**等级阈值**（建立在 `model_total` 上，分市场 × 分池，分位校准：SSS 前 1%、SS 前 5%、S 前 20%）：
+**等级阈值**（分市场 × 分池，分位校准：SSS 前 1%、SS 前 5%、S 前 20%）：
+
+> **评分方式按市场选择**：`SCORING_SCHEME = {"cn": "model", "us": "model", "crypto": "hand"}`。
+> 加密保持手工加权，因为 3 年数据的前推检验显示模型没有优势、系数也不稳定。
 
 | 市场 / 池 | SSS | SS | S | A | B |
 |---|---|---|---|---|---|
