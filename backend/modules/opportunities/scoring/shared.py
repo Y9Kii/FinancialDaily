@@ -4,6 +4,11 @@ from typing import Optional
 import pandas as pd
 import numpy as np
 from backend.modules.opportunities.indicators import check_market_structure, check_ema_alignment, detect_swing_points, calc_atr, calc_rsi, calc_ema, calc_adx, detect_regime, check_mtf_consistency, rsi_thresholds
+from backend.modules.opportunities.scoring.model_weights import (
+    MODEL_GRADE_THRESHOLDS,
+    MODEL_INTERCEPT,
+    MODEL_WEIGHTS,
+)
 
 # Tier weight multipliers (S/A/B/C)
 TIER = {
@@ -134,6 +139,7 @@ class TradeTypeInfo:
 class Scorecard:
     symbol: str; asset_type: str; market: str = DEFAULT_MARKET
     price: float = 0; change_24h: float = 0
+    total_hand: float = 0; score_display: float = 0
     direction: str = "wait"; cycle_label: str = ""
     total: float = 0; total_raw: float = 0
     trade_type: Optional[TradeTypeInfo] = None
@@ -157,13 +163,14 @@ def _detail(name, label, category, score, max_s, rationale=""):
                            score_0_100=round(score, 1), max_score=int(max_s), rationale=rationale)
 
 
-def _compute_final_grade(total_score, market_type="trend", market=DEFAULT_MARKET):
+def _compute_final_grade(total_score, market_type="trend", market=DEFAULT_MARKET, scheme="model"):
     """按「市场 × 池」查阈值映射等级。
 
-    阈值来源：2026-12-03 用 12,437 条回测样本按分位数校准
-    （SSS=前1%、SS=前5%、S=前20%，累计口径）。各市场独立，不跨市场比较。
+    scheme="model"：用回测拟合的模型评分阈值（2026-12-04 起默认）
+    scheme="hand" ：旧的手工加权阈值，仅作回退
     """
-    market_table = GRADE_THRESHOLDS.get(market, GRADE_THRESHOLDS[DEFAULT_MARKET])
+    table = MODEL_GRADE_THRESHOLDS if scheme == "model" else GRADE_THRESHOLDS
+    market_table = table.get(market, table[DEFAULT_MARKET])
     t = market_table.get(market_type, market_table["trend"])
     if total_score >= t["SSS"]: return "SSS"
     if total_score >= t["SS"]: return "SS"
@@ -171,6 +178,25 @@ def _compute_final_grade(total_score, market_type="trend", market=DEFAULT_MARKET
     if total_score >= t["A"]: return "A"
     if total_score >= t["B"]: return "B"
     return "C"
+
+
+def model_total(details, market=DEFAULT_MARKET):
+    """按模型权重计算总分（线性组合，权重来自回测拟合）。"""
+    w = MODEL_WEIGHTS.get(market) or MODEL_WEIGHTS[DEFAULT_MARKET]
+    s = MODEL_INTERCEPT.get(market, 0.0)
+    for d in details:
+        s += float(d.score_0_100) * w.get(d.name, 0.0)
+    return round(s, 3)
+
+
+def model_display_score(total, market=DEFAULT_MARKET, pool="trend"):
+    """把模型总分线性映射到 0–100，用于界面展示（不影响评级）。"""
+    table = MODEL_GRADE_THRESHOLDS.get(market, MODEL_GRADE_THRESHOLDS[DEFAULT_MARKET])
+    t = table.get(pool, table["trend"])
+    lo, hi = t["B"], t["SSS"]
+    if hi <= lo:
+        return 0.0
+    return round(max(0.0, min(100.0, (total - lo) / (hi - lo) * 100)), 1)
 
 
 def _detect_trade_type(ohlcv_data, direction, df_1d, df_4h, df_1h, vol_4h="normal", vol_1h="normal", dir_1d=None, dir_1h=None):
