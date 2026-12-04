@@ -182,8 +182,8 @@ def _compute_final_grade(total_score, market_type="trend", market=DEFAULT_MARKET
     return "C"
 
 
-# 每个市场用哪种评分：A 股/美股有足够样本且前推检验通过；加密样本短、系数不稳，保持手工
-SCORING_SCHEME = {"cn": "model", "us": "model", "crypto": "hand"}
+# 每个市场用哪种评分：三市场均通过严格前推验证（2026-12-04 修正基线后重测）
+SCORING_SCHEME = {"cn": "model", "us": "model", "crypto": "model"}
 
 
 def display_score(total, market=DEFAULT_MARKET, pool="trend", scheme=None):

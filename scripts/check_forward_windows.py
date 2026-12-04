@@ -68,7 +68,7 @@ def main() -> int:
             t["rand"] = rng.random(len(t))
 
             m = top_frac_mean(t, "pred")
-            h = top_frac_mean(t, "score")
+            h = top_frac_mean(t, "hand_total")
             r = top_frac_mean(t, "rand")
             rows.append({"w": w + 1, "start": str(te_start)[:10], "end": str(te_end)[:10],
                          "train": int(tr.sum()), "test": int(te.sum()),

@@ -42,7 +42,7 @@ def main() -> int:
             rows.append({
                 "quarter": q, "n": int(te.sum()),
                 "model": round(top_frac_mean(t, "pred"), 3),
-                "hand": round(top_frac_mean(t, "score"), 3),
+                "hand": round(top_frac_mean(t, "hand_total"), 3),
             })
         if not rows:
             print("  样本不足")

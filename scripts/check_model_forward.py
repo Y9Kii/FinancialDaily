@@ -34,7 +34,7 @@ def main() -> int:
         t["model"] = predict(w, mu, sd, X[te])
 
         m = top_frac_mean(t, "model")
-        b = top_frac_mean(t, "score")
+        b = top_frac_mean(t, "hand_total")
 
         k = max(1, int(len(t) * 0.10))
         top_m = t.nlargest(k, "model")["r_multiple"]
