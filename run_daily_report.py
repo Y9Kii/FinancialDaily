@@ -58,6 +58,40 @@ if btc_df is not None and len(btc_df) >= 50:
         deviation = float(btc_df["close"].iloc[-1]) / ma50 - 1
         fg = min(100, max(0, int(50 + deviation * 200)))
 
+# === A 股扫盘（BaoStock，带本地缓存）===
+cn_cfg = getattr(config, "cn", {}) or {}
+cn_count = 0
+if cn_cfg.get("enabled", False):
+    try:
+        from backend.backtest.universe import cn_symbols
+        from backend.fetcher.ashare import fetch_all as fetch_ashare
+        from backend.modules.opportunities.scoring import score_symbol
+
+        limit = int(cn_cfg.get("limit", 30))
+        days = int(cn_cfg.get("days", 400))
+        syms = cn_symbols()[:limit]
+        print(f"Fetching {len(syms)} A-shares...")
+        cn_data = fetch_ashare(syms, days=days)
+        cn_cards = []
+        for sym, tf in cn_data.items():
+            if "1h" not in tf or tf["1h"].empty:
+                continue
+            price = float(tf["1h"]["close"].iloc[-1])
+            card = score_symbol(
+                sym, "stock", tf, {sym: {"price": price, "change_24h": 0}},
+                btc.get("change_24h", 0), fg, market="cn",
+            )
+            if card is None or card.direction in ("wait", "short"):
+                continue  # A 股不做空
+            cn_cards.append(card)
+        for c in cn_cards:
+            (range_results if getattr(c, "market_type", "trend") == "range" else trend_results).append(c)
+        cn_count = len(cn_cards)
+        print(f"  A 股：抓取 {len(cn_data)} 只，入选 {cn_count} 只")
+    except Exception as e:
+        print(f"  A 股失败：{type(e).__name__}: {e}")
+
+
 def _gate_pass(rec):
     """精选门槛：结构得分 ≥10/12 且 ADX 得分 ≥6/8（约 ADX≥30）。
 
@@ -86,7 +120,7 @@ print(f"\n=== 震荡市 ({len(range_picks)} picks) ===")
 for p in range_picks:
     print(f"  #{p['rank']:<3d} {p['symbol']:6s} [{p['asset_type']}] {p['direction']:6s} Sc:{p['score']:5.1f}")
 
-report = {"date":today,"meta":{"generated_at":datetime.now().isoformat(),"symbols_analyzed":len(symbols)+len(stock_symbols),"trend_count":len(trend_picks),"range_count":len(range_picks),"picks_count":len(all_picks),"strict_count":sum(1 for p in all_picks if p.get("gate_pass"))},"market_snapshot":{"btc_price":btc.get("price",0),"btc_change_24h":btc.get("change_24h",0),"eth_price":eth.get("price",0),"eth_change_24h":eth.get("change_24h",0),"fear_greed_index":fg},"news":news_data,"trend_picks":trend_picks,"range_picks":range_picks,"picks":all_picks,"supplementary":[f"BTC: {btc.get('change_24h',0):+.1f}% | ${btc.get('price',0):,.0f}",f"ETH: {eth.get('change_24h',0):+.1f}% | ${eth.get('price',0):,.0f}",f"Fear/Greed: {fg}","Dual-pool scoring: trend + range","Max risk 2% per trade. Reference only."]}
+report = {"date":today,"meta":{"generated_at":datetime.now().isoformat(),"symbols_analyzed":len(symbols)+len(stock_symbols),"trend_count":len(trend_picks),"range_count":len(range_picks),"picks_count":len(all_picks),"strict_count":sum(1 for p in all_picks if p.get("gate_pass")),"cn_count":cn_count},"market_snapshot":{"btc_price":btc.get("price",0),"btc_change_24h":btc.get("change_24h",0),"eth_price":eth.get("price",0),"eth_change_24h":eth.get("change_24h",0),"fear_greed_index":fg},"news":news_data,"trend_picks":trend_picks,"range_picks":range_picks,"picks":all_picks,"supplementary":[f"BTC: {btc.get('change_24h',0):+.1f}% | ${btc.get('price',0):,.0f}",f"ETH: {eth.get('change_24h',0):+.1f}% | ${eth.get('price',0):,.0f}",f"Fear/Greed: {fg}","Dual-pool scoring: trend + range","Max risk 2% per trade. Reference only."]}
 save_report(today, report, "./reports")
 print(f"\nReport saved: {today} | News: {len(news_data)} | Trend: {len(trend_picks)} | Range: {len(range_picks)}")
 

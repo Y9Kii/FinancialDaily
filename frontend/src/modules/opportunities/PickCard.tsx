@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import type { PickItem, IndicatorDetail } from "../../shared/types"
-import { fmt, alCN, scoreGradient } from "../../shared/format"
+import { fmt, marketLabel, scoreGradient } from "../../shared/format"
 import {
   TREND_MODE_CN, ENTRY_MODE_CN, RISK_TAG_CN, EX_TAG_CN,
   CATEGORY_CN, INDICATOR_LABEL_CN, resolveIndicatorMeta, TIER_COLOR, TIER_BG,
@@ -272,7 +272,7 @@ export function PickCard({ pick }: { pick: PickItem; def: boolean }) {
               )}
             </div>
             <div className="pick-meta">
-              {alCN[pick.asset_type] || pick.asset_type}
+              {marketLabel(pick)}
               {" · "}
               {pick.direction === "long" ? "做多" : "做空"}
               {" · "}

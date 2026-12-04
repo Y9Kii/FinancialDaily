@@ -4,6 +4,12 @@ export { type IndicatorDetail, type TradeLevels, type MarketSnapshot, type PickI
 export const fmt = (n:number) => n>=1?`$${n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`:`$${n.toFixed(6)}`
 export const dlCN:Record<string,string>={long:"做多",short:"做空",wait:"观望"}
 export const alCN:Record<string,string>={crypto:"加密货币",stock_token:"币股",stock:"美股"}
+export function marketLabel(p:{asset_type:string;market?:string}):string{
+  if(p.market==="cn")return "A股"
+  if(p.market==="us")return "美股"
+  if(p.market==="crypto")return "加密"
+  return alCN[p.asset_type]||p.asset_type
+}
 export const slCN:Record<string,string>={positive:"利好",negative:"利空",neutral:""}
 export const spring = { type: "spring" as const, stiffness: 100, damping: 20 }
 export const fadeIn = { hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0, transition: { stiffness: 100, damping: 24, type: "spring" as const } } }
