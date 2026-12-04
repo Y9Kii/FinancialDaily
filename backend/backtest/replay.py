@@ -14,10 +14,18 @@ os.environ.setdefault("FD_SKIP_FUNDING", "1")
 
 import pandas as pd  # noqa: E402
 
+from backend.modules.opportunities.indicators import calc_atr  # noqa: E402
 from backend.modules.opportunities.scoring import score_symbol  # noqa: E402
 
 ASSET_TYPE = {"crypto": "crypto", "us": "stock", "cn": "stock"}
 COST_RATE = {"crypto": 0.002, "us": 0.001, "cn": 0.001}
+
+IND_IDS = [
+    "A1_structure", "A2_ema", "A3_adx", "A4_mtf",
+    "B1_rsi_slope", "B2_extreme", "B3_macd", "B4_volume", "B5_wick", "B6_ema",
+    "C1_sr", "C2_distance", "C3_rr",
+    "D2_vol", "D3_corr", "E1_funding", "E2_btc", "E3_fg",
+]
 
 
 def sample_dates(index: pd.DatetimeIndex, every: int = 5, limit: int | None = None) -> list[pd.Timestamp]:
@@ -72,7 +80,14 @@ def replay_symbol(market: str, symbol: str, frames: dict[str, pd.DataFrame],
         if tl.entry_price <= 0 or tl.stop_loss <= 0 or not tl.partial_tp1:
             continue
 
-        rows.append({
+        # 记录 18 项指标得分与 ATR，供「门控实验」使用
+        details = {d.name: float(d.score_0_100) for d in card.details}
+        try:
+            atr_pct = round(float(calc_atr(ohlcv["1d"]).iloc[-1]) / price * 100, 2)
+        except Exception:
+            atr_pct = 0.0
+
+        row = {
             "market": market,
             "symbol": symbol,
             "date": str(d.date()),
@@ -85,8 +100,11 @@ def replay_symbol(market: str, symbol: str, frames: dict[str, pd.DataFrame],
             "tp1": float(tl.partial_tp1),
             "tp2": float(tl.partial_tp2 or 0),
             "rr_tp2": float(tl.rr_tp2 or 0),
-            "atr_pct": round(float(getattr(card, "atr_pct", 0) or 0), 2),
-        })
+            "atr_pct": atr_pct,
+        }
+        for name in IND_IDS:
+            row[name] = round(details.get(name, 0.0), 2)
+        rows.append(row)
     return rows
 
 
