@@ -26,6 +26,7 @@ class Config:
     divergence_lookback_4h: int = 20
     divergence_lookback_1d: int = 50
     output_dir: str = "./reports"
+    cn: dict = field(default_factory=dict)
 
 
 def load_config(path: str = "config.yaml") -> Config:

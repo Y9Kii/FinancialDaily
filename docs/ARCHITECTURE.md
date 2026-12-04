@@ -28,7 +28,7 @@
 │   home/           ← 空壳（首页逻辑在前端）           │
 ├──────────────────────────────────────────────────┤
 │ 数据层   backend/fetcher/                          │
-│           OKX(加密) · Bybit(美股) · 72h pickle 缓存 │
+│           OKX(加密) · Bybit(美股) · BaoStock(A股) · 8h 缓存 │
 ├──────────────────────────────────────────────────┤
 │ 产物     reports/{date}/report.json + frontend/dist│
 └──────────────────────────────────────────────────┘
@@ -57,6 +57,7 @@ FinancialDaily/
 │   ├── fetcher/
 │   │   ├── multi_crypto.py    # OKX，ThreadPool×5
 │   │   ├── bybit_stocks.py    # Bybit 美股永续，49 只
+│   │   ├── ashare.py          # BaoStock A 股，单次登录批量抓取 + 8h 缓存
 │   │   └── sources/okx.py     # K 线 + 批量报价 + 本地缓存
 │   └── modules/
 │       ├── opportunities/

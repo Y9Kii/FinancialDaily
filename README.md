@@ -4,7 +4,7 @@
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-> 加密币 + 美股量化日报：每天 1 分钟，把 78 个标的压缩成一张按分数排序的交易机会清单。
+> 加密币 + 美股 + A 股量化日报：每天 1 分钟，把三个市场压缩成一张按分数排序的交易机会清单。
 
 本地运行，不接交易账户、不下单，**仅供研究参考，不构成投资建议**。
 
@@ -108,7 +108,7 @@ FinancialDaily/
 ├── backend/
 │   ├── main.py             # FastAPI 应用
 │   ├── api/routes.py       # 5 个只读接口
-│   ├── fetcher/            # OKX(加密) + Bybit(美股) + 72h 缓存
+│   ├── fetcher/            # OKX(加密) + Bybit(美股) + BaoStock(A股) + 缓存
 │   ├── modules/
 │   │   ├── opportunities/  # 指标、S/R 区域、评分、止损止盈
 │   │   └── news/           # RSS、分类、翻译、TTL 缓存
@@ -152,6 +152,7 @@ FinancialDaily/
 |---|---|---|
 | 加密币 K 线 | OKX | 29 个 USDT 交易对，动态发现 |
 | 美股 K 线 | Bybit | 49 只美股永续合约 |
+| A 股 K 线 | BaoStock | 每日扫 30 只（`config.yaml` 的 `cn.limit`），只做多 |
 | 新闻 | 10 个 RSS 源 | CoinDesk / CoinTelegraph / Bloomberg / CNBC / WSJ / Reuters / 金十 等 |
 | 新闻翻译 | 智谱 GLM-4-Flash | 失败自动降级 Google 翻译 |
 

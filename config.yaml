@@ -15,3 +15,9 @@ volume_ratio_threshold: 1.2
 divergence_lookback_4h: 20
 divergence_lookback_1d: 50
 output_dir: ./reports
+
+# A 股扫盘（BaoStock，首次约 6 秒/只，之后走本地缓存）
+cn:
+  enabled: true
+  limit: 30      # 每日扫描只数（后续可扩）
+  days: 400

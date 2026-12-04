@@ -20,8 +20,13 @@ function marketOf(p: PickItem): string {
   return p.asset_type === "stock" ? "us" : "crypto"
 }
 
+function initialMarket(): string {
+  const v = new URLSearchParams(window.location.search).get("mk")
+  return v && ["all", "crypto", "us", "cn"].includes(v) ? v : "all"
+}
+
 export function OpportunitiesModule({ report }: ModuleProps) {
-  const [market, setMarket] = useState("all")
+  const [market, setMarket] = useState(initialMarket)
   const [pool, setPool] = useState("all")
   const [strictOnly, setStrictOnly] = useState(false)
 
