@@ -70,9 +70,8 @@
 3. **评分权重与阈值**
    - 趋势市：`TREND_WEIGHTS` = S×2.5 / A×2.0 / B×1.0 / C×0.5
    - 震荡市：`RANGE_TIER`（另一套映射，均值回归类升权）
-   - 等级阈值：`shared.GRADE_THRESHOLDS`，**分市场 × 分池**共 6 套
-     2026-12-03 按 12,437 条回测样本校准：SSS=前1%、SS=前5%、S=前20%（累计口径）
-     各市场独立排名，不跨市场比较；阈值会随样本外漂移，需季度重校准
+   - 评分方式按市场选择：`SCORING_SCHEME`（cn/us 用 `MODEL_WEIGHTS`，crypto 用 `GRADE_THRESHOLDS` + 手工权重）
+   - 手工权重表与阈值仍保留，crypto 仍在使用；改动加密阈值要重跑 `scripts/recalibrate_hand.py`
    - 改动权重或阈值后，必须重跑 `scripts/smoke_test.py` 并记录新的分布
 
 4. **18 项指标 ID**

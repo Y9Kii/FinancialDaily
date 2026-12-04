@@ -18,11 +18,11 @@ from backend.backtest.dataset import build_symbol, quality_report, save_symbol  
 from backend.backtest.universe import universe  # noqa: E402
 
 
-def build_one(market: str, sym: str, days: int) -> tuple[str, dict]:
+def build_one(market: str, sym: str, days: int, force: bool = False) -> tuple[str, dict]:
     from backend.backtest.dataset import DATA_DIR
 
     target = DATA_DIR / market / sym
-    if all((target / f"{tf}.parquet").exists() for tf in ("1d", "4h", "1h")):
+    if not force and all((target / f"{tf}.parquet").exists() for tf in ("1d", "4h", "1h")):
         return sym, {"skipped": True}  # 断点续跑
     try:
         frames = build_symbol(market, sym, days)
@@ -39,6 +39,7 @@ def main() -> int:
     ap.add_argument("--market", default="all", choices=["all", "crypto", "us", "cn"])
     ap.add_argument("--days", type=int, default=730)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--force", action="store_true", help="忽略已有数据，强制重建")
     args = ap.parse_args()
 
     markets = ["crypto", "us", "cn"] if args.market == "all" else [args.market]
@@ -52,7 +53,7 @@ def main() -> int:
         if market == "cn":
             # BaoStock 登录是全局状态，不能多线程
             for sym in syms:
-                name, q = build_one(market, sym, args.days)
+                name, q = build_one(market, sym, args.days, args.force)
                 if "error" in q:
                     fail += 1
                     print(f"  [fail] {name}: {q['error']}", flush=True)
@@ -60,7 +61,7 @@ def main() -> int:
                     ok += 1
         else:
             with ThreadPoolExecutor(max_workers=args.workers) as ex:
-                futures = {ex.submit(build_one, market, s, args.days): s for s in syms}
+                futures = {ex.submit(build_one, market, s, args.days, args.force): s for s in syms}
                 for i, fut in enumerate(as_completed(futures), 1):
                     name, q = fut.result()
                     if "error" in q:

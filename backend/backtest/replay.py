@@ -42,6 +42,9 @@ def _cutoff(date: pd.Timestamp) -> pd.Timestamp:
     return date + pd.Timedelta(hours=23, minutes=59, seconds=59)
 
 
+MAX_BARS = {"1d": 750, "4h": 1000, "1h": 2000}
+
+
 def _slice(frames: dict[str, pd.DataFrame], date: pd.Timestamp, min_bars: int = 60):
     out = {}
     end = _cutoff(date)
@@ -52,7 +55,8 @@ def _slice(frames: dict[str, pd.DataFrame], date: pd.Timestamp, min_bars: int = 
         sub = df[df.index <= end]
         if len(sub) < min_bars:
             return None
-        out[tf] = sub
+        # 指标最长回看约 200 根，取最近 MAX_BARS 根即可；与生产抓取窗口一致
+        out[tf] = sub.tail(MAX_BARS[tf])
     return out
 
 
