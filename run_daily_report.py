@@ -58,8 +58,18 @@ if btc_df is not None and len(btc_df) >= 50:
         deviation = float(btc_df["close"].iloc[-1]) / ma50 - 1
         fg = min(100, max(0, int(50 + deviation * 200)))
 
+def _gate_pass(rec):
+    """精选门槛：结构得分 ≥10/12 且 ADX 得分 ≥6/8（约 ADX≥30）。
+
+    依据 2026-12-04 实验：该组合在弱市/震荡市显著提升 Top10 收益，
+    但强趋势行情会跑输——因此只作为可选模式，不替换默认列表。
+    """
+    d = {x.name: float(x.score_0_100) for x in getattr(rec, "details", [])}
+    return d.get("A1_structure", 0) >= 10 and d.get("A3_adx", 0) >= 6
+
+
 def _make_pick(r, rank):
-    return {"rank":rank,"symbol":r.symbol,"asset_type":r.asset_type,"market":getattr(r,"market",""),"price":r.price,"change_24h":r.change_24h,"score":r.total,"direction":r.direction,"cycle_label":r.cycle_label or "","rsi":{"1h":None,"4h":None,"1d":None},"ema_alignment":{"4h":"neutral","1d":"neutral"},"atr_pct":0,"has_divergence":"none","signals":r.signals,"warnings":r.warnings,"details":[{"name":d.name,"label":d.label,"score":d.score_0_100,"rationale":d.rationale} for d in r.details],"trade_type":{"trend_mode":r.trade_type.trend_mode,"entry_mode":r.trade_type.entry_mode,"risk_grade":r.trade_type.risk_grade,"position_pct":r.trade_type.position_pct,"rr_multiplier":r.trade_type.rr_multiplier} if r.trade_type else None,"risk_tags":r.risk_tags,"ex_tags":r.ex_tags,"score_raw":r.total_raw,"trade_logic":r.trade_logic,"bear_case":r.bear_case,"invalidation":r.invalidation,"trade_levels":{"entry_price":r.trade_levels.entry_price,"stop_loss":r.trade_levels.stop_loss,"take_profit":r.trade_levels.take_profit,"entry_cycle":r.trade_levels.entry_cycle,"entry_rationale":r.trade_levels.entry_rationale,"stop_rationale":r.trade_levels.stop_rationale,"target_rationale":r.trade_levels.target_rationale,"partial_tp_enabled":r.trade_levels.partial_tp_enabled,"partial_tp1":r.trade_levels.partial_tp1,"partial_tp1_ratio":r.trade_levels.partial_tp1_ratio,"partial_tp1_rationale":r.trade_levels.partial_tp1_rationale,"partial_tp2":r.trade_levels.partial_tp2,"move_stop_to_entry":r.trade_levels.move_stop_to_entry,"rr_tp2":r.trade_levels.rr_tp2} if r.trade_levels else None}
+    return {"rank":rank,"symbol":r.symbol,"asset_type":r.asset_type,"market":getattr(r,"market",""),"gate_pass":_gate_pass(r),"price":r.price,"change_24h":r.change_24h,"score":r.total,"direction":r.direction,"cycle_label":r.cycle_label or "","rsi":{"1h":None,"4h":None,"1d":None},"ema_alignment":{"4h":"neutral","1d":"neutral"},"atr_pct":0,"has_divergence":"none","signals":r.signals,"warnings":r.warnings,"details":[{"name":d.name,"label":d.label,"score":d.score_0_100,"rationale":d.rationale} for d in r.details],"trade_type":{"trend_mode":r.trade_type.trend_mode,"entry_mode":r.trade_type.entry_mode,"risk_grade":r.trade_type.risk_grade,"position_pct":r.trade_type.position_pct,"rr_multiplier":r.trade_type.rr_multiplier} if r.trade_type else None,"risk_tags":r.risk_tags,"ex_tags":r.ex_tags,"score_raw":r.total_raw,"trade_logic":r.trade_logic,"bear_case":r.bear_case,"invalidation":r.invalidation,"trade_levels":{"entry_price":r.trade_levels.entry_price,"stop_loss":r.trade_levels.stop_loss,"take_profit":r.trade_levels.take_profit,"entry_cycle":r.trade_levels.entry_cycle,"entry_rationale":r.trade_levels.entry_rationale,"stop_rationale":r.trade_levels.stop_rationale,"target_rationale":r.trade_levels.target_rationale,"partial_tp_enabled":r.trade_levels.partial_tp_enabled,"partial_tp1":r.trade_levels.partial_tp1,"partial_tp1_ratio":r.trade_levels.partial_tp1_ratio,"partial_tp1_rationale":r.trade_levels.partial_tp1_rationale,"partial_tp2":r.trade_levels.partial_tp2,"move_stop_to_entry":r.trade_levels.move_stop_to_entry,"rr_tp2":r.trade_levels.rr_tp2} if r.trade_levels else None}
 
 trend_picks = [_make_pick(r, i+1) for i, r in enumerate(trend_results)]
 range_picks = [_make_pick(r, i+1) for i, r in enumerate(range_results)]
@@ -76,7 +86,7 @@ print(f"\n=== 震荡市 ({len(range_picks)} picks) ===")
 for p in range_picks:
     print(f"  #{p['rank']:<3d} {p['symbol']:6s} [{p['asset_type']}] {p['direction']:6s} Sc:{p['score']:5.1f}")
 
-report = {"date":today,"meta":{"generated_at":datetime.now().isoformat(),"symbols_analyzed":len(symbols)+len(stock_symbols),"trend_count":len(trend_picks),"range_count":len(range_picks),"picks_count":len(all_picks)},"market_snapshot":{"btc_price":btc.get("price",0),"btc_change_24h":btc.get("change_24h",0),"eth_price":eth.get("price",0),"eth_change_24h":eth.get("change_24h",0),"fear_greed_index":fg},"news":news_data,"trend_picks":trend_picks,"range_picks":range_picks,"picks":all_picks,"supplementary":[f"BTC: {btc.get('change_24h',0):+.1f}% | ${btc.get('price',0):,.0f}",f"ETH: {eth.get('change_24h',0):+.1f}% | ${eth.get('price',0):,.0f}",f"Fear/Greed: {fg}","Dual-pool scoring: trend + range","Max risk 2% per trade. Reference only."]}
+report = {"date":today,"meta":{"generated_at":datetime.now().isoformat(),"symbols_analyzed":len(symbols)+len(stock_symbols),"trend_count":len(trend_picks),"range_count":len(range_picks),"picks_count":len(all_picks),"strict_count":sum(1 for p in all_picks if p.get("gate_pass"))},"market_snapshot":{"btc_price":btc.get("price",0),"btc_change_24h":btc.get("change_24h",0),"eth_price":eth.get("price",0),"eth_change_24h":eth.get("change_24h",0),"fear_greed_index":fg},"news":news_data,"trend_picks":trend_picks,"range_picks":range_picks,"picks":all_picks,"supplementary":[f"BTC: {btc.get('change_24h',0):+.1f}% | ${btc.get('price',0):,.0f}",f"ETH: {eth.get('change_24h',0):+.1f}% | ${eth.get('price',0):,.0f}",f"Fear/Greed: {fg}","Dual-pool scoring: trend + range","Max risk 2% per trade. Reference only."]}
 save_report(today, report, "./reports")
 print(f"\nReport saved: {today} | News: {len(news_data)} | Trend: {len(trend_picks)} | Range: {len(range_picks)}")
 

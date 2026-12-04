@@ -23,16 +23,23 @@ function marketOf(p: PickItem): string {
 export function OpportunitiesModule({ report }: ModuleProps) {
   const [market, setMarket] = useState("all")
   const [pool, setPool] = useState("all")
+  const [strictOnly, setStrictOnly] = useState(false)
 
   const base: PickItem[] =
     pool === "trend" ? (report.trend_picks ?? []) :
     pool === "range" ? (report.range_picks ?? []) :
     report.picks
 
-  const picks = useMemo(
-    () => (market === "all" ? base : base.filter((p) => marketOf(p) === market)),
-    [base, market],
-  )
+  const picks = useMemo(() => {
+    let out = market === "all" ? base : base.filter((p) => marketOf(p) === market)
+    if (strictOnly) out = out.filter((p) => p.gate_pass)
+    return out
+  }, [base, market, strictOnly])
+
+  const strictCount = useMemo(() => {
+    const src = market === "all" ? base : base.filter((p) => marketOf(p) === market)
+    return src.filter((p) => p.gate_pass).length
+  }, [base, market])
 
   const marketCount = (k: string) =>
     k === "all" ? base.length : base.filter((p) => marketOf(p) === k).length
@@ -75,11 +82,23 @@ export function OpportunitiesModule({ report }: ModuleProps) {
             {p.l}
           </button>
         ))}
+        <span style={{ color: "var(--border)", margin: "0 0.25rem" }}>|</span>
+        <button
+          className={`filter-btn ${strictOnly ? "active" : ""}`}
+          onClick={() => setStrictOnly((v) => !v)}
+          title="精选：结构得分 ≥10 且 ADX 得分 ≥6。强趋势行情可能跑输全量池"
+        >
+          仅看精选 {strictCount}
+        </button>
       </div>
 
       {picks.length === 0 ? (
         <div className="card" style={{ textAlign: "center", color: "var(--text-secondary)", padding: "2.5rem" }}>
-          {market === "cn" ? "A 股数据源尚未接入，敬请期待" : "该筛选条件下暂无标的"}
+          {strictOnly
+            ? "今天没有通过精选门槛的标的——这是正常现象，强趋势行情里常见"
+            : market === "cn"
+            ? "A 股数据源尚未接入，敬请期待"
+            : "该筛选条件下暂无标的"}
         </div>
       ) : (
         <PickList picks={picks} />

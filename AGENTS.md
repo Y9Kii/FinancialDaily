@@ -65,7 +65,7 @@
    `date` / `meta` / `market_snapshot` / `news` / `trend_picks` / `range_picks` / `picks` / `supplementary`
 
 2. **每张 pick 的字段**
-   必须包含 `details`（**恰好 18 项**）、`trade_levels`、`trade_type`、`risk_tags`、`ex_tags`、`trade_logic`、`bear_case`、`invalidation`。
+   必须包含 `details`（**恰好 18 项**）、`trade_levels`、`trade_type`、`risk_tags`、`ex_tags`、`trade_logic`、`bear_case`、`invalidation`、`market`、`gate_pass`。
 
 3. **评分权重与阈值**
    - 趋势市：`TREND_WEIGHTS` = S×2.5 / A×2.0 / B×1.0 / C×0.5
