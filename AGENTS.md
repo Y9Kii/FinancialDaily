@@ -71,7 +71,9 @@
    - 趋势市：`TREND_WEIGHTS` = S×2.5 / A×2.0 / B×1.0 / C×0.5
    - 震荡市：`RANGE_TIER`（另一套映射，均值回归类升权）
    - 评分方式：三市场均用 `MODEL_WEIGHTS`（`SCORING_SCHEME` 全为 model）
-   - 手工权重表与阈值保留作回退；对比时务必用 `hand_total` 列，不要用 `score`（加密的 `score` 是模型分）
+   - 训练样本使用 **v2**：`reports/_probe/samples_v2.parquet`（成交过滤 + 30 天标签 + 唯一性权重）
+   - 重训流程：`set FD_SAMPLES=<v2路径>` → `build_model_weights.py` → `gen_model_weights.py`
+   - 手工权重表与阈值保留作回退；对比时用 `hand_total` 列，不要用 `score`
    - 改动权重或阈值后，必须重跑 `scripts/smoke_test.py` 并记录新的分布
 
 4. **18 项指标 ID**

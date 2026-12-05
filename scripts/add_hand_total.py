@@ -5,6 +5,7 @@ cn/us 的 score 是手工总分。为了公平比较，统一重算一列手工�
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from backend.modules.opportunities.scoring.shared import (  # noqa: E402
     RANGE_TIER, TREND_TIER, TREND_WEIGHTS,
 )
 
-SRC = ROOT / "reports" / "_probe" / "samples_detail_full.parquet"
+SRC = Path(os.environ.get("FD_SAMPLES", str(ROOT / "reports" / "_probe" / "samples_detail_full.parquet")))
 IND = [
     "A1_structure", "A2_ema", "A3_adx", "A4_mtf",
     "B1_rsi_slope", "B2_extreme", "B3_macd", "B4_volume", "B5_wick", "B6_ema",
