@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -16,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 from backend.backtest.evaluation import top_frac_mean  # noqa: E402
 from scripts.experiment_model import IND, fit_ridge, predict  # noqa: E402
 
-SRC = ROOT / "reports" / "_probe" / "samples_detail_full.parquet"
+SRC = Path(os.environ.get("FD_SAMPLES", str(ROOT / "reports" / "_probe" / "samples_detail_full.parquet")))
 
 
 def main() -> int:
@@ -36,13 +37,14 @@ def main() -> int:
             tr = ~te
             if tr.sum() < 300 or te.sum() < 100:
                 continue
-            w, mu, sd = fit_ridge(X[tr], y[tr])
+            w, mu, sd = fit_ridge(X[tr], y[tr],
+                                  w=sub["uniq_w"].to_numpy()[tr] if "uniq_w" in sub.columns else None)
             t = sub[te].copy()
             t["pred"] = predict(w, mu, sd, X[te])
             rows.append({
                 "quarter": q, "n": int(te.sum()),
                 "model": round(top_frac_mean(t, "pred"), 3),
-                "hand": round(top_frac_mean(t, "score"), 3),
+                "hand": round(top_frac_mean(t, "hand_total"), 3),
             })
         if not rows:
             print("  样本不足")

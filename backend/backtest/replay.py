@@ -28,10 +28,14 @@ IND_IDS = [
 ]
 
 
-def sample_dates(index: pd.DatetimeIndex, every: int = 5, limit: int | None = None) -> list[pd.Timestamp]:
-    """从交易日序列里等间隔取采样日。"""
+def sample_dates(index: pd.DatetimeIndex, every: int = 5, limit: int | None = None,
+                 seed: str | None = None) -> list[pd.Timestamp]:
+    """从交易日序列里等间隔取采样日；seed 让每个标的的起点相位不同。"""
     days = pd.Index(sorted(pd.DatetimeIndex(index).normalize().unique()))
-    picked = list(days[::every])
+    offset = 0
+    if seed:
+        offset = sum(ord(ch) for ch in seed) % max(every, 1)
+    picked = list(days[offset::every])
     if limit:
         picked = picked[-limit:]
     return picked
@@ -72,6 +76,7 @@ def replay_symbol(market: str, symbol: str, frames: dict[str, pd.DataFrame],
             card = score_symbol(
                 symbol, ASSET_TYPE[market], ohlcv,
                 {symbol: {"price": price, "change_24h": 0}}, 0, 50,
+                market=market,
             )
         except Exception as e:  # 单条失败不影响整体
             rows.append({"market": market, "symbol": symbol, "date": str(d.date()),

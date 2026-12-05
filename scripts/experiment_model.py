@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -21,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from backend.backtest.evaluation import top_frac_mean  # noqa: E402
 
-SRC = ROOT / "reports" / "_probe" / "samples_detail_full.parquet"
+SRC = Path(os.environ.get("FD_SAMPLES", str(ROOT / "reports" / "_probe" / "samples_detail_full.parquet")))
 
 IND = [
     "A1_structure", "A2_ema", "A3_adx", "A4_mtf",
@@ -31,15 +32,23 @@ IND = [
 ]
 
 
-def fit_ridge(X: np.ndarray, y: np.ndarray, alpha: float = 1.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    mu, sd = X.mean(0), X.std(0)
+def fit_ridge(X: np.ndarray, y: np.ndarray, alpha: float = 1.0,
+              w: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """加权岭回归（w 为样本权重，默认等权）。"""
+    if w is None:
+        w = np.ones(len(X))
+    w = np.asarray(w, dtype=float)
+    sw = w.sum()
+    mu = (X * w[:, None]).sum(0) / sw
+    var = (((X - mu) ** 2) * w[:, None]).sum(0) / sw
+    sd = np.sqrt(var)
     sd[sd == 0] = 1.0
     Z = np.hstack([np.ones((len(X), 1)), (X - mu) / sd])
-    n_feat = Z.shape[1]
-    reg = alpha * np.eye(n_feat)
-    reg[0, 0] = 0.0
-    w = np.linalg.solve(Z.T @ Z + reg, Z.T @ y)
-    return w, mu, sd
+    WZ = Z * w[:, None]
+    A = Z.T @ WZ + alpha * np.eye(Z.shape[1])
+    A[0, 0] -= alpha  # 截距不加正则
+    coef = np.linalg.solve(A, WZ.T @ y)
+    return coef, mu, sd
 
 
 def predict(w: np.ndarray, mu: np.ndarray, sd: np.ndarray, X: np.ndarray) -> np.ndarray:

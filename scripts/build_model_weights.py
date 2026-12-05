@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.experiment_model import IND, fit_ridge  # noqa: E402
 
-SRC = ROOT / "reports" / "_probe" / "samples_detail_full.parquet"
+SRC = Path(os.environ.get("FD_SAMPLES", str(ROOT / "reports" / "_probe" / "samples_detail_full.parquet")))
 OUT = ROOT / "reports" / "_probe" / "model_scoring.json"
 
 Q = {"SSS": 0.99, "SS": 0.95, "S": 0.80, "A": 0.50, "B": 0.15}
@@ -33,10 +34,18 @@ def main() -> int:
         sub = df[df["market"] == market]
         X = sub[IND].to_numpy(dtype=float)
         y = sub["r_multiple"].clip(-1.5, 5).to_numpy()
+        wgt = sub["uniq_w"].to_numpy(dtype=float) if "uniq_w" in sub.columns else None
 
-        w, mu, sd = fit_ridge(X, y, alpha=1.0)
+        # 过滤近似常数的特征，避免标准化分母趋零把系数炸掉
+        keep = X.std(axis=0) > 0.05
+        dropped = [IND[i] for i in range(len(IND)) if not keep[i]]
+        if dropped:
+            print(f"  [跳过近似常数指标] {', '.join(dropped)}")
+
+        w, mu, sd = fit_ridge(X[:, keep], y, alpha=1.0, w=wgt)
         coef = w[1:]
-        raw = coef / sd
+        raw = np.zeros(len(IND))
+        raw[keep] = coef / sd
         intercept = float(w[0] - np.sum(coef * mu / sd))
 
         payload["weights"][market] = {k: round(float(v), 5) for k, v in zip(IND, raw)}
